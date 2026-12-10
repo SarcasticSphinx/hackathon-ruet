@@ -107,7 +107,7 @@ function parseOutcome(s: string) {
 function stripOutcome(s: string): string {
   const reasonWords = "(?:as (?:an? )?(?:account takeover|mule activity|social engineering scam|card testing|dormant reactivation)|with no fraud reason)";
   const pieces = [
-    new RegExp(String.raw`(?:then )?(?:you should |we )?(?:approve|hold|decline) (?:it|the (?:payment|event|transaction|transfer))(?: for (?:the )?analysts)?(?: ${reasonWords})?`, "g"),
+    new RegExp(String.raw`(?:then )?(?:you should |we )?(?:approve|hold|decline) (?:it|the (?:payment|event|transaction|transfer))(?: for (?:the )?analysts?(?: to review| review| to look at)?)?(?: ${reasonWords})?`, "g"),
     new RegExp(reasonWords, "g"),
     /(?:,? ?and )?(?:also )?freez(?:e|ing) the account/g,
     /(?:,? ?and )?(?:do not|don't) check any (?:further|more|other) rules/g,
@@ -607,7 +607,12 @@ function parseLeaf(s: string, text: Text): Condition {
     return implied;
   }
 
-  const fact = identify(cmp.rest, window, s);
+  let fact = identify(cmp.rest, window, s);
+  // "it is 5000 Taka or more" / "the payment is at least 100": the amount
+  if (fact === UNDEFINED && window === null && typeof cmp.value === "number" &&
+      /^(it|this one|this|the (payment|transfer|transaction|cash-out|card payment|bill payment|event))( is| was)?( worth| for)?( taka)?$/.test(cmp.rest.trim())) {
+    fact = "event.amount";
+  }
   let value = cmp.value;
   if (Array.isArray(value)) value = value.map((v) => fixEnum(fact, v));
   else value = fixEnum(fact, value);
