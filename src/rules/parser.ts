@@ -53,7 +53,8 @@ function prepare(raw: string): Text {
   // these "or"s are part of a comparison, not grouping
   s = s.replace(/\bor (more|less|fewer|greater|higher|lower)\b/g, "or_$1");
   s = s.replace(/\b(missing or null|null or missing)\b/g, "missing_or_null");
-  s = s.replace(/\s+/g, " ").trim();
+  s = s.replace(/\b(contains?|includes?) any of (these|the following)( words| values| strings)?,? (ignoring case|case-insensitively|regardless of case)?\s*:?/g, "contains any of ");
+  s = s.replace(/\s+/g, " ").replace(/ ([,;:.])/g, "$1").trim();
   return { s, quotes };
 }
 
@@ -207,9 +208,12 @@ function splitTop(t: Tok[]): { parts: Tok[][]; op: "all" | "any" } | null {
   return clean.length > 1 ? { parts: clean, op } : null;
 }
 
-// Rough check that a comma-separated piece stands on its own.
+// A comma only separates conditions when the piece before it is a whole
+// condition on its own (has a comparison, or is a group).
 function looksLikeCondition(t: Tok[]): boolean {
-  return t.length >= 3;
+  const s = dropFluff(t).join(" ");
+  if (/^(both|either|it is not the case|all of|any one of|any of)\b/.test(s)) return true;
+  return readComparison(s, { s, quotes: [] }) !== null || impliedLeaf(s) !== null;
 }
 
 function parseGroup(t: Tok[], text: Text, depth = 0): Condition {
@@ -249,7 +253,7 @@ function parseGroup(t: Tok[], text: Text, depth = 0): Condition {
       return { [kind]: [parseGroup(a, text, depth + 1), parseGroup(b, text, depth + 1)] } as Condition;
     }
   }
-  return parseLeaf(joined, text);
+  return parseLeaf(joined.replace(/ [,;:] /g, " "), text);
 }
 
 function dropFluff(t: Tok[]): Tok[] {
@@ -308,6 +312,7 @@ function readComparison(s: string, text: Text): Comparison | null {
     [/\b(?:more|greater|later|higher) than (?:the number )?(-?\d+)/, (m) => ({ op: "gt", value: Number(m[1]) })],
     [/\b(?:less|fewer|earlier|lower) than (?:the number )?(-?\d+)/, (m) => ({ op: "lt", value: Number(m[1]) })],
     [/\b(?:is|are|was|were) (?:exactly |equal to |set to )?(the number -?\d+|the string \S+|qq\d+|-?\d+|true|false|null)\b/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
+    [new RegExp(`\\b(?:is|are|was|equals?) (?:exactly |equal to )?(${ENUM_WORDS.join("|")})\\b`), (m) => ({ op: "eq", value: readValue(m[1], text) })],
     [/\b(?:equals?|equal to|is exactly) (the number -?\d+|the string \S+|qq\d+|-?\d+|true|false|null)\b/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
   ];
   for (const [re, make] of tries) {
@@ -575,7 +580,7 @@ function parseLeaf(s: string, text: Text): Condition {
   }
 
   // implied leaves win when the comparison is only part of their wording (e.g. "aged 60 or more")
-  if (implied && (implied.fact === "event.customer.age_band" || implied.fact === "counterparty.is_new" && !/\b(true|false)\b/.test(s))) {
+  if (implied && implied.fact === "event.customer.age_band") {
     return implied;
   }
 
