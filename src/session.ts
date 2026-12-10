@@ -5,6 +5,7 @@ import { CompiledRule, Ruleset, factsOf, runRules } from "./rules/engine";
 import { compileRuleset } from "./rules/compile";
 import { hourKey, toMs } from "./time";
 import { MONEY_IN, MONEY_OUT, RequestError, isMoney } from "./validate";
+import { saveEvent } from "./store";
 
 export interface Reply {
   status: number;
@@ -90,6 +91,15 @@ export class Session {
     return promise;
   }
 
+  // Rebuild state after a restart by running the saved events again, in order.
+  async restore(events: Record<string, any>[]) {
+    for (const ev of events) {
+      const reply = await this.process(ev);
+      this.stored.set(ev.seq, { key: payloadKey(ev), reply });
+      this.nextSeq = ev.seq + 1;
+    }
+  }
+
   // Process everything that is next in line, then arm the gap timer if blocked.
   private async drain() {
     if (this.draining) return;
@@ -110,6 +120,7 @@ export class Session {
         this.pending.delete(seq);
         this.nextSeq = seq + 1;
         for (const w of p.waiters) w.resolve(reply);
+        saveEvent(this.id, seq, JSON.stringify(p.ev));
       }
     } finally {
       this.draining = false;

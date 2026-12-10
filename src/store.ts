@@ -1,0 +1,55 @@
+// Optional Postgres (Neon) backup of every processed event.
+//
+// Memory stays the source of truth. After an event is processed we append it
+// to an event log in the background; on startup we replay the log, which
+// rebuilds balances, holds, history and stored responses exactly, since the
+// pipeline is deterministic. Without DATABASE_URL this does nothing, and a
+// slow or failing database never blocks /decide.
+import { Pool } from "pg";
+
+const url = process.env.DATABASE_URL;
+const local = !!url && /localhost|127\.0\.0\.1/.test(url);
+const pool = url ? new Pool({ connectionString: url, max: 3, ssl: local ? false : { rejectUnauthorized: false } }) : null;
+
+let queue: Promise<unknown> = Promise.resolve();
+
+export const storeEnabled = () => pool !== null;
+
+export async function initStore() {
+  if (!pool) return;
+  await pool.query(`
+    create table if not exists night_events (
+      session_id text not null,
+      seq integer not null,
+      payload text not null,
+      created_at timestamptz not null default now(),
+      primary key (session_id, seq)
+    )`);
+}
+
+// Fire and forget, in order. Errors are logged and skipped.
+export function saveEvent(sessionId: string, seq: number, payload: string) {
+  if (!pool) return;
+  queue = queue
+    .then(() =>
+      pool.query(
+        "insert into night_events (session_id, seq, payload) values ($1, $2, $3) on conflict do nothing",
+        [sessionId, seq, payload],
+      ),
+    )
+    .catch((err) => console.error("db save failed:", err.message));
+}
+
+// Events from the last 3 days, grouped by session in seq order.
+export async function loadEvents(): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!pool) return out;
+  const res = await pool.query(
+    "select session_id, payload from night_events where created_at > now() - interval '3 days' order by session_id, seq",
+  );
+  for (const row of res.rows) {
+    if (!out.has(row.session_id)) out.set(row.session_id, []);
+    out.get(row.session_id)!.push(row.payload);
+  }
+  return out;
+}

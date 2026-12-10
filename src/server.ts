@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { parseBody } from "./json";
 import { Reply, Session } from "./session";
 import { RequestError, checkEnvelope, checkFields, isMoney } from "./validate";
+import { initStore, loadEvents, storeEnabled } from "./store";
 
 const sessions = new Map<string, Session>();
 
@@ -53,5 +54,26 @@ app.post("/decide", async (req, reply) => {
   }
 });
 
+// Bring back the nights that were live before a restart (only with DATABASE_URL).
+async function restoreSessions() {
+  if (!storeEnabled()) return;
+  try {
+    await initStore();
+    const saved = await loadEvents();
+    for (const [id, payloads] of saved) {
+      const events = payloads.map((p) => parseBody(p) as Record<string, any>);
+      if (events[0]?.type !== "SESSION_START") continue;
+      const session = new Session(id, events[0].config);
+      await session.restore(events);
+      sessions.set(id, session);
+    }
+    console.log(`restored ${saved.size} sessions from the database`);
+  } catch (err) {
+    console.error("could not restore from the database:", (err as Error).message);
+  }
+}
+
 const port = Number(process.env.PORT) || 3000;
-app.listen({ port, host: "0.0.0.0" }).then(() => console.log(`Night Watch listening on ${port}`));
+restoreSessions().then(() =>
+  app.listen({ port, host: "0.0.0.0" }).then(() => console.log(`Night Watch listening on ${port}`)),
+);
