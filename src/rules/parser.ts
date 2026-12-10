@@ -191,28 +191,45 @@ function splitTop(t: Tok[]): { parts: Tok[][]; op: "all" | "any" } | null {
       cuts.push({ at: i, len: 1, word: "," });
     }
   }
-  const words = cuts.filter((c) => c.word !== ",");
-  if (words.length === 0) return null;
-  const op = words.every((c) => c.word === "or") ? "any" : "all";
-  // a bare comma only splits when this is a spoken list ("A, B and C")
-  const parts: Tok[][] = [];
+  if (!cuts.some((c) => c.word !== ",")) return null;
+
+  // Cut into pieces, then glue back any piece that is not a whole condition
+  // on its own (e.g. "logged in or made transfers on the same device").
+  const pieces: { toks: Tok[]; sep: string; sepToks: Tok[] }[] = [];
   let from = 0;
   for (const c of cuts) {
-    const piece = trim(t.slice(from, c.at));
-    if (c.word === "," && !looksLikeCondition(piece)) continue;
-    parts.push(t.slice(from, c.at));
+    pieces.push({ toks: t.slice(from, c.at), sep: c.word, sepToks: t.slice(c.at, c.at + c.len) });
     from = c.at + c.len;
   }
-  parts.push(t.slice(from));
+  pieces.push({ toks: t.slice(from), sep: "", sepToks: [] });
+
+  const parts: Tok[][] = [];
+  const used: string[] = [];
+  let cur: Tok[] = [];
+  for (let i = 0; i < pieces.length; i++) {
+    cur = cur.concat(pieces[i].toks);
+    const last = i === pieces.length - 1;
+    if (!last && !looksLikeCondition(trim(cur))) {
+      cur = cur.concat(pieces[i].sepToks);
+      continue;
+    }
+    parts.push(cur);
+    if (!last) used.push(pieces[i].sep);
+    cur = [];
+  }
   const clean = parts.map(trim).filter((p) => p.length > 0);
-  return clean.length > 1 ? { parts: clean, op } : null;
+  if (clean.length < 2) return null;
+  const words = used.filter((w) => w !== ",");
+  const op = words.length > 0 && words.every((w) => w === "or") ? "any" : "all";
+  return { parts: clean, op };
 }
 
 // A comma only separates conditions when the piece before it is a whole
 // condition on its own (has a comparison, or is a group).
 function looksLikeCondition(t: Tok[]): boolean {
   const s = dropFluff(t).join(" ");
-  if (/^(both|either|it is not the case|all of|any one of|any of)\b/.test(s)) return true;
+  if (/^(both|either|it is not the case|it is not true|all of|any one of|any of|\w+ things)\b/.test(s)) return true;
+  if (/^(it|this|the event) (is|was) an? (transfer|mfs cash-out|cash-out|card payment|bill payment)/.test(s)) return true;
   return readComparison(s, { s, quotes: [] }) !== null || impliedLeaf(s) !== null;
 }
 
@@ -352,9 +369,9 @@ function includesCurrent(s: string): boolean {
 }
 
 // Maps a leaf phrase (without its comparison) to a keyword.
-function identify(s: string, w: number | null): string {
+function identify(s: string, w: number | null, full: string = s): string {
   const swap = has(s, /\bsim\b/);
-  const since = has(s, /\b(ago|since|minutes? (have )?passed|minutes? (have )?gone by|how long|how many minutes)\b/);
+  const since = has(full, /\b(ago|since|minutes? (have )?passed|minutes? (have )?gone by|how long|how many minutes)\b/);
   const login = has(s, /\blog(ged)? ?in|logins?\b|sign(ed)? ?in/);
   const failedLogin = login && has(s, /\b(fail|failed|failing|unsuccessful|did not work|wrong)\b/);
   const sameDevice = has(s, /\b(same|this|that|the) device\b|\bdevice (used|it was made on)/);
@@ -369,9 +386,9 @@ function identify(s: string, w: number | null): string {
 
   // --- built-ins and payee facts
   if (has(s, /\bconfirmed\b|\bknown fraudster|as a fraudster\b/) && payee) return "counterparty.confirmed_fraud";
-  if (payee && has(s, /\bbeneficiary|saved|added\b/) && (since || has(s, /minutes/))) return "counterparty.mins_since_beneficiary_add";
-  if (payee && has(s, /\bdays?\b/) && has(s, /\bfirst\b/)) return "counterparty.first_seen_days";
-  if (has(s, /\bnever (paid|sent|transferred)|not paid before|new payee|payee (is|was) new|first time (paying|sending)|whether the payee is new|is_new\b/)) return "counterparty.is_new";
+  if (payee && has(s, /\bbeneficiary|saved|added\b/) && (since || has(full, /minutes/))) return "counterparty.mins_since_beneficiary_add";
+  if (payee && has(full, /\bdays?\b/) && has(s, /\bfirst\b/)) return "counterparty.first_seen_days";
+  if (w === null && has(s, /\bnever (paid|sent|transferred)|not paid before|new payee|payee (is|was) new|first time (paying|sending)|whether the payee is new|is_new\b/)) return "counterparty.is_new";
 
   // --- SIM / device / password / login timing
   if (swap) return "f.mins_since_sim_swap";
@@ -382,8 +399,8 @@ function identify(s: string, w: number | null): string {
   }
 
   if (login) {
-    if (distinct && has(s, /\bdevices?\b/)) return "f.devices_60m";
-    if (distinct && has(s, /\b(customers?|people|persons|users)\b/)) return w === 60 ? "f.dev_people_60m" : UNDEFINED;
+    if (distinct && has(s, /\b(customers?|people|persons|users)\b/) && !has(s, /\bdifferent devices\b/)) return w === 60 ? "f.dev_people_60m" : UNDEFINED;
+    if (distinct && has(s, /\bdevices?\b/)) return w === 60 ? "f.devices_60m" : UNDEFINED;
     if (failedLogin && sameDevice && w !== null) return w === 30 ? "f.dev_fail_30m" : UNDEFINED;
     if (failedLogin && w !== null) return w === 25 ? "f.failed_25m" : windowName({ 20: "f.failed_logins_20m", 30: "f.failed_logins_30m", 45: "f.failed_logins_45m", 60: "f.failed_logins_60m" }, w);
     if (failedLogin && since) return "f.mins_since_fail";
@@ -438,7 +455,7 @@ function identify(s: string, w: number | null): string {
   }
 
   // --- bills
-  if (has(s, /\bbill payments?\b/) && w !== null) return w === 20 ? "f.bills_20m" : UNDEFINED;
+  if (has(s, /\bbill payments?\b|\bbills\b|paid (\d+ )?(or_more )?bills?\b/) && w !== null) return w === 20 ? "f.bills_20m" : UNDEFINED;
 
   // --- transfers
   if (has(s, /\btransfers?\b/) && w !== null) {
@@ -476,8 +493,9 @@ function identify(s: string, w: number | null): string {
   if (has(s, /\bsalary\b|who paid\b/)) return "event.source";
   if (has(s, /\brail\b|sent (by|over|via|through)\b/)) return "event.rail";
   if (memo) return "event.memo";
+  if (has(s, /\baverage monthly|monthly average\b/)) return "event.customer.avg_monthly_out";
   if (has(s, /\bsegment\b/)) return "event.customer.segment";
-  if (has(s, /\bage band|aged?\b/)) return "event.customer.age_band";
+  if (has(s, /\b(age band|aged?)\b/)) return "event.customer.age_band";
   if (has(s, /\baccount (was )?opened|account age|old is the account|account has been open\b/)) return "event.customer.account_age_days";
   if (has(s, /\blast active|inactive|last activity|since (the customer|they) (was|were) last\b/)) return "event.customer.last_active_days";
   if (has(s, /\baverage monthly|monthly average\b/)) return "event.customer.avg_monthly_out";
@@ -554,15 +572,7 @@ function parseLeaf(s: string, text: Text): Condition {
   const implied = impliedLeaf(s);
   const { window, rest } = readWindow(s);
 
-  // keep filter numbers that belong to the feature, not the comparison
-  let phrase = rest;
-  const filterNums: string[] = [];
-  phrase = phrase.replace(/\b(?:of |worth |for )?(?:at least |at most )?(10000|100)(?: taka)?(?: or_(?:more|less))?(?= each| apiece|\b)/g, (m, n, off, full) => {
-    // only treat as a filter when another comparison remains
-    filterNums.push(m);
-    return m;
-  });
-
+  const phrase = rest;
   let cmp = readComparison(phrase, text);
   // a filter like "of 10000 Taka or more" was taken as the comparison: try again without it
   if (cmp && (/\bdevice\b/.test(phrase) && cmp.value === 10000 && cmp.op === "gte" || /\bcard\b/.test(phrase) && cmp.value === 100 && cmp.op === "lte")) {
@@ -584,7 +594,7 @@ function parseLeaf(s: string, text: Text): Condition {
     return implied;
   }
 
-  const fact = identify(cmp.rest + " " + (window !== null ? "" : ""), window);
+  const fact = identify(cmp.rest, window, s);
   let value = cmp.value;
   if (Array.isArray(value)) value = value.map((v) => fixEnum(fact, v));
   else value = fixEnum(fact, value);
