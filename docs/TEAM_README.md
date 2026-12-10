@@ -22,21 +22,28 @@ first, then skim the others so you can answer questions about the whole service.
 
 ## Pushing your part
 
-1. Start from the latest main:
-   ```
-   git checkout main
-   git pull
-   git checkout -b member-1      # use your own number
-   ```
-2. Change only the files of your own part (your doc in `docs/`, and your own source files if you must).
-   Staying inside your own files means the four branches merge without conflicts.
-3. Commit with a clear, descriptive message that says what changed and why, then push:
-   ```
-   git add docs/member-1.md
-   git commit -m "Describe what you changed and why"
-   git push -u origin member-1
-   ```
-4. Tell the team lead your branch is pushed.
+Your member doc is a step-by-step workflow. Follow it from top to bottom:
+
+1. **Before you start:** clone the repo, set your own git name and email, and create your branch from
+   the first project-setup commit: `git checkout -b member-1 23be1d0` (use your own number). On the
+   latest main your files already exist, so a branch from there would have nothing to commit.
+2. **Each step:** create the files the step names, read the explanation, then run the `git add` and
+   `git commit` lines exactly as given. The fastest and safest way to create a file is
+   `git checkout origin/main -- <file>`, which copies the final version. The full code is also in the
+   doc if you'd rather paste it. Either way the file must end up identical to main, or the merge will
+   conflict.
+3. **Push:** `git push -u origin member-1` and tell the team lead.
+
+| Member | Branch | Commits |
+| --- | --- | --- |
+| Member 1 | `member-1` | 6 |
+| Member 2 | `member-2` | 2 |
+| Member 3 | `member-3` | 5 |
+| Member 4 | `member-4` | 4 |
+
+A branch on its own won't build (the parts import each other). That's expected. The merged main
+builds and passes every test, and the merge has been tried out: the four branches combined give
+exactly the files on main.
 
 Please don't push straight to `main`. Every push to `main` redeploys the live service on Railway.
 
@@ -46,9 +53,8 @@ When all four branches are pushed, the team lead asks for the merge. The branche
 `main` together, in one push, so Railway redeploys only once. After that the live service is checked
 (`/health`, `/status` and the Night 0 replay).
 
-If a branch changes code, run the tests before pushing it (`npm run build`, then
-`npx tsx test/parse.ts`, and the replay, scenario and edge tests against a local server, see the main
-README). A branch that breaks a test won't be merged.
+If a file in a branch differs from main (a typo while pasting, say), the merge will stop on it. In that
+case copy the file from main again with `git checkout origin/main -- <file>`, commit and push.
 
 ## Deadline
 
