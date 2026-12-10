@@ -447,7 +447,7 @@ function identify(s: string, w: number | null, full: string = s): string {
     if (has(s, /\bcustomer\b/) && w === 60) return "f.cash_count_60m";
     if (w === 10) return "f.cashouts_10m";
     if (w === 60) return "f.cash_count_60m";
-    return UNDEFINED;
+    if (w !== null) return UNDEFINED;
   }
 
   // --- device with big transfers / cash-outs
