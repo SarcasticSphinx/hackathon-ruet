@@ -45,7 +45,8 @@ request ─► validate ─► session (per session_id) ─► sequencer ─► 
   after 4.5 s. If anything fails, the parser's own result is used.
 - **Engine** (`src/rules/engine.ts`): strict types (booleans are never numbers), missing facts make every
   operator false except `is_missing`, rules run by priority then id. When several rules match, the most
-  severe decision wins (DECLINE > HOLD > APPROVE) and reason codes are listed in evaluation order.
+  severe decision wins (DECLINE > HOLD > APPROVE) and reason codes come only from the matched rules with
+  that decision, in evaluation order (NONE dropped when there are others), as the organisers clarified.
 - **Facts** (`src/features.ts`): every built-in fact and feature from the keyword table, computed from
   the night's history with inclusive windows. The response echoes every fact any enabled rule reads,
   with `null` when missing.

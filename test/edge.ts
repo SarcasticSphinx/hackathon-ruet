@@ -184,7 +184,7 @@ export async function runEdge(base: string, log: (s: string) => void): Promise<n
   check("new clock hour has fresh capacity", [r.body.decision, r.body.balance_after], ["HOLD", 7000]);
   await post(verdict(l, 5, 2, "FRAUD"));
   r = await post(tr(l, 6, 7000, {}, 40));
-  check("FRAUD released the hold; DECLINE without freeze has no action", [r.body.decision, r.body.reason_codes, r.body.actions, r.body.balance_after], ["DECLINE", ["MULE_ACTIVITY", "ACCOUNT_TAKEOVER"], [], 8000]);
+  check("FRAUD released the hold; DECLINE wins and only DECLINE reasons are listed", [r.body.decision, r.body.reason_codes, r.body.actions, r.body.balance_after], ["DECLINE", ["ACCOUNT_TAKEOVER"], [], 8000]);
   await post(verdict(l, 7, 2, "FRAUD")); // repeated
   await post(verdict(l, 8, 2, "LEGIT")); // already resolved
   await post(verdict(l, 9, 3, "LEGIT")); // was a capacity APPROVE, not a hold
@@ -193,7 +193,7 @@ export async function runEdge(base: string, log: (s: string) => void): Promise<n
   r = await post(tr(l, 12, 10, {}, 45));
   check("repeated / resolved / non-hold / future verdicts change nothing", r.body.balance_after, 7990);
   r = await post(tr(l, 13, 7990, {}, 46));
-  check("amount equal to balance passes funds check", [r.body.decision, r.body.reason_codes], ["DECLINE", ["MULE_ACTIVITY", "ACCOUNT_TAKEOVER"]]);
+  check("amount equal to balance passes funds check", [r.body.decision, r.body.reason_codes], ["DECLINE", ["ACCOUNT_TAKEOVER"]]);
   r = await post(tr(l, 14, 7991, {}, 47));
   check("amount above balance -> INSUFFICIENT_FUNDS, no facts needed", [r.body.decision, r.body.reason_codes, r.body.matched_rules, r.body.actions, r.body.balance_after], ["DECLINE", ["INSUFFICIENT_FUNDS"], [], [], 7990]);
   r = await post(tr(l, 15, 500, { rail: "INTERNAL", counterparty: { account_id: "A-2", bank: "Byte City", name: "B", first_seen: "2026-01-01" } }, 48));

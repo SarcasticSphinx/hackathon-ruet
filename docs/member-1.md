@@ -29,7 +29,7 @@ You work on the branch `feature/server-validation` and make 6 commits (the first
 | 4 | `src/server.ts` | 91 |
 | 5 | `Dockerfile` | 9 |
 | 5 | `.dockerignore` | 4 |
-| 6 | `README.md` | 90 |
+| 6 | `README.md` | 91 |
 
 ## Before you start
 
@@ -628,7 +628,7 @@ The project README: what the service does, the endpoints, how each part works, h
 git checkout ruet/main -- README.md
 ```
 
-<details><summary><code>README.md</code> (90 lines)</summary>
+<details><summary><code>README.md</code> (91 lines)</summary>
 
 ````markdown
 # Night Watch
@@ -678,7 +678,8 @@ request ─► validate ─► session (per session_id) ─► sequencer ─► 
   after 4.5 s. If anything fails, the parser's own result is used.
 - **Engine** (`src/rules/engine.ts`): strict types (booleans are never numbers), missing facts make every
   operator false except `is_missing`, rules run by priority then id. When several rules match, the most
-  severe decision wins (DECLINE > HOLD > APPROVE) and reason codes are listed in evaluation order.
+  severe decision wins (DECLINE > HOLD > APPROVE) and reason codes come only from the matched rules with
+  that decision, in evaluation order (NONE dropped when there are others), as the organisers clarified.
 - **Facts** (`src/features.ts`): every built-in fact and feature from the keyword table, computed from
   the night's history with inclusive windows. The response echoes every fact any enabled rule reads,
   with `null` when missing.

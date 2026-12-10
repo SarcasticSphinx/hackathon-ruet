@@ -107,7 +107,7 @@ async function main() {
   check("insufficient funds", [r.body.decision, r.body.reason_codes, r.body.balance_after], ["DECLINE", ["INSUFFICIENT_FUNDS"], 8800]);
   r = await post(transfer(l, 6, 7000, { counterparty: { account_id: "X-9", bank: "B", name: "N", first_seen: "2026-01-01" } }));
   check("decline + freeze", [r.body.decision, r.body.reason_codes, r.body.matched_rules, r.body.actions, r.body.balance_after],
-    ["DECLINE", ["MULE_ACTIVITY", "ACCOUNT_TAKEOVER"], ["R-H", "R-D"], [{ type: "FREEZE", account_id: "A-1" }], 8800]);
+    ["DECLINE", ["ACCOUNT_TAKEOVER"], ["R-H", "R-D"], [{ type: "FREEZE", account_id: "A-1" }], 8800]);
   r = await post(transfer(l, 7, 10));
   check("frozen", [r.body.decision, r.body.reason_codes], ["DECLINE", ["ACCOUNT_FROZEN"]]);
   r = await post({ session_id: l, seq: 8, type: "SALARY_CREDIT", ts: at(8), received_at: at(8), customer: customer("C-1"), account_id: "A-1", amount: 500, source: "ACME" });

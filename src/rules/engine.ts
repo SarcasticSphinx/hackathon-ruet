@@ -83,9 +83,10 @@ export interface RuleResult {
   matched: CompiledRule[];
 }
 
-// Runs the rules in order. When several rules match, the spec doesn't say how
-// to combine them; we take the most severe decision and list the reasons of
-// all matched rules in order (duplicates and NONE dropped).
+// Runs the rules in order. When several rules match, the strictest decision
+// wins (DECLINE > HOLD > APPROVE), and reason_codes lists the reasons of the
+// matched rules with that decision only, in order, without duplicates. NONE
+// is dropped when there is any other reason.
 export function runRules(rs: Ruleset, get: Lookup): RuleResult {
   const matched: CompiledRule[] = [];
   for (const rule of rs.rules) {
@@ -104,6 +105,7 @@ export function runRules(rs: Ruleset, get: Lookup): RuleResult {
   }
   const reasons: string[] = [];
   for (const r of matched) {
+    if (r.then.decision !== decision) continue;
     if (r.then.reason !== "NONE" && !reasons.includes(r.then.reason)) reasons.push(r.then.reason);
   }
   if (reasons.length === 0) reasons.push("NONE");

@@ -16,7 +16,7 @@ You work on the branch `feature/rule-engine-facts` and make 5 commits. Each step
 | Step | File | Lines |
 | --- | --- | --- |
 | 1 | `src/features.ts` | 236 |
-| 2 | `src/rules/engine.ts` | 116 |
+| 2 | `src/rules/engine.ts` | 118 |
 | 3 | `test/night0.json` | 266 |
 | 3 | `test/replay.ts` | 62 |
 | 4 | `test/scenarios.ts` | 163 |
@@ -314,7 +314,7 @@ git commit -m "Add built-in facts and the history features from the keyword tabl
 
 **Files:** `src/rules/engine.ts`
 
-Evaluates compiled rules. Leaves use strict operators (a boolean never equals 1, a missing fact never matches), groups are `all`, `any` and `not`. `sortRules` orders by priority and then id in code-point order. `runRules` stops at a rule that says so, picks the most severe decision when several match, and lists their reasons in order.
+Evaluates compiled rules. Leaves use strict operators (a boolean never equals 1, a missing fact never matches), groups are `all`, `any` and `not`. `sortRules` orders by priority and then id in code-point order. `runRules` stops at a rule that says so, picks the strictest decision when several match (DECLINE > HOLD > APPROVE), and lists the reasons of only the matched rules with that decision, dropping NONE when there are others (as the organisers clarified).
 
 **Create the files** (or paste the code below):
 
@@ -322,7 +322,7 @@ Evaluates compiled rules. Leaves use strict operators (a boolean never equals 1,
 git checkout ruet/main -- src/rules/engine.ts
 ```
 
-<details><summary><code>src/rules/engine.ts</code> (116 lines)</summary>
+<details><summary><code>src/rules/engine.ts</code> (118 lines)</summary>
 
 ````ts
 // Evaluates compiled rules (Rule Language §1.3, §1.4).
@@ -410,9 +410,10 @@ export interface RuleResult {
   matched: CompiledRule[];
 }
 
-// Runs the rules in order. When several rules match, the spec doesn't say how
-// to combine them; we take the most severe decision and list the reasons of
-// all matched rules in order (duplicates and NONE dropped).
+// Runs the rules in order. When several rules match, the strictest decision
+// wins (DECLINE > HOLD > APPROVE), and reason_codes lists the reasons of the
+// matched rules with that decision only, in order, without duplicates. NONE
+// is dropped when there is any other reason.
 export function runRules(rs: Ruleset, get: Lookup): RuleResult {
   const matched: CompiledRule[] = [];
   for (const rule of rs.rules) {
@@ -431,6 +432,7 @@ export function runRules(rs: Ruleset, get: Lookup): RuleResult {
   }
   const reasons: string[] = [];
   for (const r of matched) {
+    if (r.then.decision !== decision) continue;
     if (r.then.reason !== "NONE" && !reasons.includes(r.then.reason)) reasons.push(r.then.reason);
   }
   if (reasons.length === 0) reasons.push("NONE");
@@ -449,7 +451,7 @@ export function sortRules(rules: CompiledRule[]): CompiledRule[] {
 
 ```bash
 git add src/rules/engine.ts
-git commit -m "Add the rule evaluation engine" -m "Operators are strict with no type coercion, rules run by priority then id in code-point order, and a stop rule ends evaluation. The PDFs don't say how to combine several matches, so the most severe decision wins and all matched reasons are listed in order without duplicates."
+git commit -m "Add the rule evaluation engine" -m "Operators are strict with no type coercion, rules run by priority then id in code-point order, and a stop rule ends evaluation. When several rules match, the strictest decision wins and reason_codes lists only the reasons of the matched rules with that decision, in order, without duplicates and without NONE when there are others, as the organisers clarified."
 ```
 
 ### Step 3: Add the Night 0 replay script
@@ -666,7 +668,7 @@ async function main() {
   check("insufficient funds", [r.body.decision, r.body.reason_codes, r.body.balance_after], ["DECLINE", ["INSUFFICIENT_FUNDS"], 8800]);
   r = await post(transfer(l, 6, 7000, { counterparty: { account_id: "X-9", bank: "B", name: "N", first_seen: "2026-01-01" } }));
   check("decline + freeze", [r.body.decision, r.body.reason_codes, r.body.matched_rules, r.body.actions, r.body.balance_after],
-    ["DECLINE", ["MULE_ACTIVITY", "ACCOUNT_TAKEOVER"], ["R-H", "R-D"], [{ type: "FREEZE", account_id: "A-1" }], 8800]);
+    ["DECLINE", ["ACCOUNT_TAKEOVER"], ["R-H", "R-D"], [{ type: "FREEZE", account_id: "A-1" }], 8800]);
   r = await post(transfer(l, 7, 10));
   check("frozen", [r.body.decision, r.body.reason_codes], ["DECLINE", ["ACCOUNT_FROZEN"]]);
   r = await post({ session_id: l, seq: 8, type: "SALARY_CREDIT", ts: at(8), received_at: at(8), customer: customer("C-1"), account_id: "A-1", amount: 500, source: "ACME" });
@@ -932,7 +934,7 @@ export async function runEdge(base: string, log: (s: string) => void): Promise<n
   check("new clock hour has fresh capacity", [r.body.decision, r.body.balance_after], ["HOLD", 7000]);
   await post(verdict(l, 5, 2, "FRAUD"));
   r = await post(tr(l, 6, 7000, {}, 40));
-  check("FRAUD released the hold; DECLINE without freeze has no action", [r.body.decision, r.body.reason_codes, r.body.actions, r.body.balance_after], ["DECLINE", ["MULE_ACTIVITY", "ACCOUNT_TAKEOVER"], [], 8000]);
+  check("FRAUD released the hold; DECLINE wins and only DECLINE reasons are listed", [r.body.decision, r.body.reason_codes, r.body.actions, r.body.balance_after], ["DECLINE", ["ACCOUNT_TAKEOVER"], [], 8000]);
   await post(verdict(l, 7, 2, "FRAUD")); // repeated
   await post(verdict(l, 8, 2, "LEGIT")); // already resolved
   await post(verdict(l, 9, 3, "LEGIT")); // was a capacity APPROVE, not a hold
@@ -941,7 +943,7 @@ export async function runEdge(base: string, log: (s: string) => void): Promise<n
   r = await post(tr(l, 12, 10, {}, 45));
   check("repeated / resolved / non-hold / future verdicts change nothing", r.body.balance_after, 7990);
   r = await post(tr(l, 13, 7990, {}, 46));
-  check("amount equal to balance passes funds check", [r.body.decision, r.body.reason_codes], ["DECLINE", ["MULE_ACTIVITY", "ACCOUNT_TAKEOVER"]]);
+  check("amount equal to balance passes funds check", [r.body.decision, r.body.reason_codes], ["DECLINE", ["ACCOUNT_TAKEOVER"]]);
   r = await post(tr(l, 14, 7991, {}, 47));
   check("amount above balance -> INSUFFICIENT_FUNDS, no facts needed", [r.body.decision, r.body.reason_codes, r.body.matched_rules, r.body.actions, r.body.balance_after], ["DECLINE", ["INSUFFICIENT_FUNDS"], [], [], 7990]);
   r = await post(tr(l, 15, 500, { rail: "INTERNAL", counterparty: { account_id: "A-2", bank: "Byte City", name: "B", first_seen: "2026-01-01" } }, 48));
@@ -1122,9 +1124,10 @@ export function sortRules(rules: CompiledRule[]): CompiledRule[] {
 }
 ```
 
-**Several matches.** The PDFs don't say how to combine several matching rules, so we take the most
-severe decision (`DECLINE` > `HOLD` > `APPROVE`) and list the reasons of all matched rules in order,
-without duplicates and without `NONE` unless it's the only one. No match gives the ruleset default.
+**Several matches.** As the organisers clarified, the strictest decision wins (`DECLINE` > `HOLD` >
+`APPROVE`), and `reason_codes` lists only the reasons of the matched rules with that decision, in order,
+without duplicates. `NONE` is dropped when there is any other reason. `matched_rules` still lists every
+rule that matched. No match gives the ruleset default.
 
 **Facts** (`src/features.ts`). `factValue(name)` resolves three kinds of names:
 
