@@ -9,12 +9,24 @@ import { Pool } from "pg";
 
 const url = process.env.DATABASE_URL;
 const local = !!url && /localhost|127\.0\.0\.1/.test(url);
-const pool = url ? new Pool({ connectionString: url, max: 5, ssl: local ? false : { rejectUnauthorized: false } }) : null;
+const pool = url ? new Pool({
+      connectionString: url,
+      max: 5,
+      connectionTimeoutMillis: 5000, // a dead database must never hang startup
+      ssl: local ? false : { rejectUnauthorized: false },
+    }) : null;
 
 // Small counters for GET /status, to check the backup is working.
 export const stats = { saved: 0, failed: 0, lastError: "", restoredSessions: 0 };
 
 export const storeEnabled = () => pool !== null;
+
+// Connection failures can come as an AggregateError with an empty message,
+// so dig out something readable for /status and the logs.
+export function errorText(err: any): string {
+  const inner = err?.errors?.[0];
+  return err?.message || err?.code || inner?.message || inner?.code || String(err);
+}
 
 export async function initStore() {
   if (!pool) return;
@@ -41,8 +53,8 @@ export function saveEvent(sessionId: string, seq: number, payload: string) {
     .then(() => stats.saved++)
     .catch((err) => {
       stats.failed++;
-      stats.lastError = err.message;
-      console.error("db save failed:", err.message);
+      stats.lastError = errorText(err);
+      console.error("db save failed:", stats.lastError);
     });
 }
 

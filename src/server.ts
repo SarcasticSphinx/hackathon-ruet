@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import { parseBody } from "./json";
 import { Reply, Session } from "./session";
 import { RequestError, checkEnvelope, checkFields, isMoney } from "./validate";
-import { initStore, loadEvents, stats, storeEnabled } from "./store";
+import { errorText, initStore, loadEvents, stats, storeEnabled } from "./store";
 import { llmStats } from "./rules/llm";
 
 const sessions = new Map<string, Session>();
@@ -59,7 +59,7 @@ app.post("/decide", async (req, reply) => {
 });
 
 // Bring back the nights that were live before a restart (only with DATABASE_URL).
-async function restoreSessions() {
+async function restoreSessions(attempt = 1): Promise<void> {
   if (!storeEnabled()) return;
   try {
     await initStore();
@@ -72,10 +72,16 @@ async function restoreSessions() {
       sessions.set(id, session);
     }
     stats.restoredSessions = saved.size;
+    stats.lastError = "";
     console.log(`restored ${saved.size} sessions from the database`);
   } catch (err) {
-    stats.lastError = (err as Error).message;
-    console.error("could not restore from the database:", (err as Error).message);
+    stats.lastError = errorText(err);
+    console.error(`could not restore from the database (try ${attempt}):`, stats.lastError);
+    // a database waking up can refuse the first connection; try twice more
+    if (attempt < 3) {
+      await new Promise((r) => setTimeout(r, 2000));
+      return restoreSessions(attempt + 1);
+    }
   }
 }
 
