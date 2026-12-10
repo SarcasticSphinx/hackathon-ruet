@@ -9,9 +9,7 @@ import { Pool } from "pg";
 
 const url = process.env.DATABASE_URL;
 const local = !!url && /localhost|127\.0\.0\.1/.test(url);
-const pool = url ? new Pool({ connectionString: url, max: 3, ssl: local ? false : { rejectUnauthorized: false } }) : null;
-
-let queue: Promise<unknown> = Promise.resolve();
+const pool = url ? new Pool({ connectionString: url, max: 5, ssl: local ? false : { rejectUnauthorized: false } }) : null;
 
 // Small counters for GET /status, to check the backup is working.
 export const stats = { saved: 0, failed: 0, lastError: "", restoredSessions: 0 };
@@ -30,15 +28,15 @@ export async function initStore() {
     )`);
 }
 
-// Fire and forget, in order. Errors are logged and skipped.
+// Fire and forget. The pool runs a few inserts at once, which keeps up with
+// a rush better than one at a time; order doesn't matter because restore
+// sorts by seq. Errors are logged and skipped.
 export function saveEvent(sessionId: string, seq: number, payload: string) {
   if (!pool) return;
-  queue = queue
-    .then(() =>
-      pool.query(
-        "insert into night_events (session_id, seq, payload) values ($1, $2, $3) on conflict do nothing",
-        [sessionId, seq, payload],
-      ),
+  pool
+    .query(
+      "insert into night_events (session_id, seq, payload) values ($1, $2, $3) on conflict do nothing",
+      [sessionId, seq, payload],
     )
     .then(() => stats.saved++)
     .catch((err) => {
