@@ -37,6 +37,11 @@ request ─► validate ─► session (per session_id) ─► sequencer ─► 
   keyword, operator and value. Anything the keyword table doesn't define (a "risk score", a window that
   doesn't exist) becomes a missing fact, as the spec requires. A rule that can't be read is skipped and
   the ruleset is still ACKed, because a 422 would fail the event anyway.
+- **AI fallback** (`src/rules/llm.ts`, optional): when `LLM_API_KEY` is set and the parser can't map some
+  phrase of a rule, that one rule is sent to an OpenAI-compatible API (OpenRouter by default). The answer
+  is checked strictly against the keyword table and operator types, the outcome words still come from the
+  parser, results are cached per rule text, calls are capped (`LLM_MAX_CALLS`, default 300) and time out
+  after 4.5 s. If anything fails, the parser's own result is used.
 - **Engine** (`src/rules/engine.ts`): strict types (booleans are never numbers), missing facts make every
   operator false except `is_missing`, rules run by priority then id. When several rules match, the most
   severe decision wins (DECLINE > HOLD > APPROVE) and reason codes are listed in evaluation order.
@@ -60,6 +65,9 @@ Environment variables:
 
 - `PORT`: port to listen on.
 - `DATABASE_URL`: optional Postgres connection string for the restart backup.
+- `LLM_API_KEY`: optional OpenRouter (or other OpenAI-compatible) key for the AI fallback.
+- `LLM_MODEL`: model for the fallback, default `anthropic/claude-haiku-5.5`.
+- `LLM_BASE_URL`, `LLM_MAX_CALLS`: API base URL (default OpenRouter) and the call cap.
 
 Deploy as **one** always-on instance (the Dockerfile works on Railway and Fly.io). Several replicas
 would each have their own memory and split the nights.

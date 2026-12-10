@@ -3,6 +3,7 @@ import { parseBody } from "./json";
 import { Reply, Session } from "./session";
 import { RequestError, checkEnvelope, checkFields, isMoney } from "./validate";
 import { initStore, loadEvents, stats, storeEnabled } from "./store";
+import { llmStats } from "./rules/llm";
 
 const sessions = new Map<string, Session>();
 
@@ -15,7 +16,7 @@ app.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(
 app.get("/health", async () => ({ status: "ok" }));
 
 // Not used by the grader; handy for checking the deployment.
-app.get("/status", async () => ({ sessions: sessions.size, database: storeEnabled(), ...stats }));
+app.get("/status", async () => ({ sessions: sessions.size, database: storeEnabled(), ...stats, ...llmStats }));
 
 async function decide(raw: unknown): Promise<Reply> {
   let body: unknown;

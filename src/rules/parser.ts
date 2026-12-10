@@ -25,7 +25,10 @@ const REASONS: [RegExp, string][] = [
 ];
 
 // Undefined things in a rule read a missing fact. This name is never in the table.
-const UNDEFINED = "undefined";
+export const UNDEFINED = "undefined";
+// A phrase we couldn't map. Also reads as missing, but marks the rule as
+// worth a second opinion from the AI fallback.
+export const UNREAD = "?unread";
 
 // ---------------------------------------------------------------- text prep
 
@@ -85,6 +88,10 @@ function glueLists(s: string): string {
 }
 
 // ---------------------------------------------------------------- outcome
+
+export function outcomeOf(raw: string) {
+  return parseOutcome(prepare(raw).s);
+}
 
 function parseOutcome(s: string) {
   const dm = /\b(approve|hold|decline)\b/.exec(s);
@@ -476,7 +483,7 @@ function identify(s: string, w: number | null, full: string = s): string {
     if (has(s, /\blogins?\b/) && sum) return w === 60 ? "f.cust_amt_60m" : UNDEFINED;
   }
 
-  if (w !== null) return UNDEFINED; // a history count the table doesn't have
+  if (w !== null) return UNREAD; // some history feature we didn't recognise
 
   // --- built-in facts of the current event
   if (has(s, /\bbalance\b|could still spend|available (to spend|funds)/)) return "account.balance";
@@ -516,7 +523,7 @@ function identify(s: string, w: number | null, full: string = s): string {
   if (has(s, /\bcustomer (id|identifier)\b/)) return "event.customer.id";
   if (has(s, /\bevent type|type of event|kind of event\b/)) return "event.type";
   if (has(s, /\bamount|taka\b/)) return "event.amount";
-  return UNDEFINED;
+  return UNREAD;
 }
 
 const ENUMS: Record<string, Record<string, string>> = {
@@ -599,7 +606,7 @@ function parseLeaf(s: string, text: Text): Condition {
     // We can't read this part. Treat it as a fact we don't have (always
     // false) so the rest of the rule still works.
     console.warn(`could not read condition "${s}"`);
-    return { fact: UNDEFINED, op: "eq", value: true };
+    return { fact: UNREAD, op: "eq", value: true };
   }
 
   // implied leaves win when the comparison is only part of their wording (e.g. "aged 60 or more")
@@ -609,7 +616,7 @@ function parseLeaf(s: string, text: Text): Condition {
 
   let fact = identify(cmp.rest, window, s);
   // "it is 5000 Taka or more" / "the payment is at least 100": the amount
-  if (fact === UNDEFINED && window === null && typeof cmp.value === "number" &&
+  if (fact === UNREAD && window === null && typeof cmp.value === "number" &&
       /^(it|this one|this|the (payment|transfer|transaction|cash-out|card payment|bill payment|event))( is| was)?( worth| for)?( taka)?$/.test(cmp.rest.trim())) {
     fact = "event.amount";
   }
@@ -637,4 +644,14 @@ export function parseRule(raw: string): ParsedRule {
     then: { decision: outcome.decision, reason: outcome.reason, freeze: outcome.freeze },
     stop: outcome.stop,
   };
+}
+
+// True when some part of the rule mapped to nothing we know. That is either a
+// thing the keyword table doesn't define (correct) or a phrase we misread, so
+// it's worth a second opinion.
+export function hasUnknown(c: Condition): boolean {
+  if ("all" in c) return c.all.some(hasUnknown);
+  if ("any" in c) return c.any.some(hasUnknown);
+  if ("not" in c) return hasUnknown(c.not);
+  return c.fact === UNREAD;
 }
