@@ -13,8 +13,14 @@ const pool = url ? new Pool({
       connectionString: url,
       max: 5,
       connectionTimeoutMillis: 5000, // a dead database must never hang startup
+      keepAlive: true,
       ssl: local ? false : { rejectUnauthorized: false },
     }) : null;
+
+// Neon can drop idle connections (for example when its compute sleeps). The
+// pool reports that as an "error" event, which would crash the process if
+// nobody listened, so just log it; the pool opens a new connection next time.
+pool?.on("error", (err) => console.error("db connection dropped:", errorText(err)));
 
 // Small counters for GET /status, to check the backup is working.
 export const stats = { saved: 0, failed: 0, lastError: "", restoredSessions: 0 };
@@ -42,8 +48,9 @@ export async function initStore() {
 
 // Fire and forget. The pool runs a few inserts at once, which keeps up with
 // a rush better than one at a time; order doesn't matter because restore
-// sorts by seq. Errors are logged and skipped.
-export function saveEvent(sessionId: string, seq: number, payload: string) {
+// sorts by seq. A failed insert is retried a few times (the network to the
+// database can blip); inserting twice is harmless thanks to the primary key.
+export function saveEvent(sessionId: string, seq: number, payload: string, attempt = 1) {
   if (!pool) return;
   pool
     .query(
@@ -52,9 +59,10 @@ export function saveEvent(sessionId: string, seq: number, payload: string) {
     )
     .then(() => stats.saved++)
     .catch((err) => {
-      stats.failed++;
       stats.lastError = errorText(err);
-      console.error("db save failed:", stats.lastError);
+      console.error(`db save failed (try ${attempt}):`, stats.lastError);
+      if (attempt < 4) setTimeout(() => saveEvent(sessionId, seq, payload, attempt + 1), 2000 * attempt);
+      else stats.failed++;
     });
 }
 
