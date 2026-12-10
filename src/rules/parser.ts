@@ -254,6 +254,12 @@ function parseGroup(t: Tok[], text: Text, depth = 0): Condition {
     return { [header.kind]: parts.map((p) => parseGroup(p, text, depth + 1)) } as Condition;
   }
 
+  // "it is not the case that any one of these: ..." covers the whole list
+  if (startsWith(t, "it is not the case that") || startsWith(t, "it is not true that")) {
+    const rest = t.slice(t[3] === "the" ? 6 : 5);
+    if (listHeader(rest)) return { not: parseGroup(rest, text, depth + 1) };
+  }
+
   const split = splitTop(t);
   if (split) {
     return { [split.op]: split.parts.map((p) => parseGroup(p, text, depth + 1)) } as Condition;
@@ -333,6 +339,7 @@ function readComparison(s: string, text: Text): Comparison | null {
     [/\b(?:less|fewer|earlier|lower) than (?:the number )?(-?\d+)/, (m) => ({ op: "lt", value: Number(m[1]) })],
     [/\b(?:is|are|was|were) (?:exactly |equal to |set to )?(band_\w+|the number -?\d+|the string \S+|qq\d+|-?\d+|true|false|null)\b/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
     [new RegExp(`\\b(?:is|are|was|equals?) (?:exactly |equal to )?(${ENUM_WORDS.join("|")})\\b`), (m) => ({ op: "eq", value: readValue(m[1], text) })],
+    [/\b(?:done|made|reset|paid|sent) (?:by|via|through|using|with) (qq\d+)/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
     [/\b(?:equals?|equal to|is exactly) (the number -?\d+|the string \S+|qq\d+|-?\d+|true|false|null)\b/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
   ];
   for (const [re, make] of tries) {
@@ -382,7 +389,7 @@ function identify(s: string, w: number | null, full: string = s): string {
   const cashout = has(s, /\bcash-outs?\b|kinds_\w*cash_out/);
   const payee = has(s, /\bpayee|recipient|receiving account|counterparty|beneficiary\b/);
   const count = has(s, /\b(number of|how many|times|count)\b/) || /\b(made|sent|had|done) (at least |\d|no more)/.test(s);
-  const sum = has(s, /\b(total|sum|added up|combined|altogether|in all)\b/);
+  const sum = has(s, /\b(total|totals|totalling|totaling|totalled|sum|added up|combined|altogether|in all|worth)\b/);
   const largest = has(s, /\b(largest|biggest|highest|maximum|max|largest single)\b/);
   const distinct = has(s, /\b(different|distinct|separate|unique)\b/);
   const memo = has(s, /\bmemo|note\b/);
@@ -395,7 +402,7 @@ function identify(s: string, w: number | null, full: string = s): string {
 
   // --- SIM / device / password / login timing
   if (swap) return "f.mins_since_sim_swap";
-  if (has(s, /\bpassword\b/)) return has(s, /\bmethod|how\b|\bby\b/) && !since ? "f.last_reset_method" : "f.mins_since_reset";
+  if (has(s, /\bpassword\b/)) return has(full, /\bmethod|how\b|\b(by|via|through|using)\b/) && !since ? "f.last_reset_method" : "f.mins_since_reset";
   if (has(s, /\bdevice change|changed (the |their |its )?device|moved (the account )?to a new device|switched devices?|new device\b/) && !distinct && !sameDevice) {
     if (has(s, /\bnew device (id|was|is)\b|\bid of the new device|\bthe new device\b/) && !since) return "f.new_device";
     return "f.mins_since_device_change";
