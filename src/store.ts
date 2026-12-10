@@ -48,12 +48,18 @@ export function saveEvent(sessionId: string, seq: number, payload: string) {
     });
 }
 
-// Events from the last 3 days, grouped by session in seq order.
+// Events of the nights that were active in the last 6 hours, grouped by
+// session in seq order. Older nights are finished, and skipping them keeps
+// startup quick after two days of traffic.
 export async function loadEvents(): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (!pool) return out;
   const res = await pool.query(
-    "select session_id, payload from night_events where created_at > now() - interval '3 days' order by session_id, seq",
+    `select session_id, payload from night_events
+     where session_id in (
+       select session_id from night_events group by session_id
+       having max(created_at) > now() - interval '6 hours')
+     order by session_id, seq`,
   );
   for (const row of res.rows) {
     if (!out.has(row.session_id)) out.set(row.session_id, []);
