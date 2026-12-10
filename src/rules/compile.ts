@@ -1,7 +1,7 @@
 // Turns an English ruleset into compiled rules. Rules are cached by text,
 // so a repeated ruleset (or a duplicate RULES_UPDATE) compiles instantly.
 import { CompiledRule, Ruleset, sortRules } from "./engine";
-import { hasUnknown, outcomeOf, parseRule, ParsedRule } from "./parser";
+import { hasUnknown, lostParts, outcomeOf, parseRule, ParsedRule } from "./parser";
 import { llmEnabled, translateWithLlm } from "./llm";
 
 const cache = new Map<string, ParsedRule | null>();
@@ -18,10 +18,12 @@ function parseText(text: string): ParsedRule | null {
 async function compileText(text: string): Promise<ParsedRule | null> {
   if (cache.has(text)) return cache.get(text)!;
   const parsed = parseText(text);
-  if (parsed && !hasUnknown(parsed.when)) {
+  const lost = parsed ? lostParts(text, parsed.when) : [];
+  if (parsed && !hasUnknown(parsed.when) && lost.length === 0) {
     cache.set(text, parsed);
     return parsed;
   }
+  if (lost.length) console.warn("parser dropped", lost.join(", "), "from:", text);
 
   // The parser missed something: ask the AI fallback (if configured).
   const ai = await translateWithLlm(text);

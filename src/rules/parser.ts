@@ -655,3 +655,56 @@ export function hasUnknown(c: Condition): boolean {
   if ("not" in c) return hasUnknown(c.not);
   return c.fact === UNREAD;
 }
+
+// A second safety net for confident misreads. Every value written in the rule
+// (numbers, quoted text, enum words like NPSB or STUDENT) should show up
+// somewhere in what we compiled; if one didn't, part of the rule was dropped.
+// Multipliers ("3 times the average") aren't something the parser handles.
+// Returns what looks lost, so the caller can ask the AI fallback instead.
+const CHECKED_WORDS: Record<string, string> = {
+  npsb: "NPSB", beftn: "BEFTN", rtgs: "RTGS", internal: "INTERNAL",
+  student: "STUDENT", students: "STUDENT", salaried: "SALARIED", business: "BUSINESS",
+  elderly: "ELDERLY", "expat family": "EXPAT_FAMILY", online: "ONLINE", pos: "POS",
+};
+
+export function lostParts(raw: string, when: Condition): string[] {
+  const text = prepare(raw);
+  const cond = stripOutcome(text.s).replace(/\bparen_\w+/g, " ");
+  const values = new Set<string>();
+  const digits = new Set<string>();
+  (function walk(c: Condition) {
+    if ("all" in c) return c.all.forEach(walk);
+    if ("any" in c) return c.any.forEach(walk);
+    if ("not" in c) return walk(c.not);
+    for (const d of c.fact.match(/\d+/g) ?? []) digits.add(d);
+    // keyword features with a fixed amount filter in the table
+    if (c.fact.startsWith("f.small_card_")) digits.add("100");
+    if (c.fact.startsWith("f.dev_big_")) digits.add("10000");
+    for (const v of Array.isArray(c.value) ? c.value : [c.value]) {
+      if (typeof v === "string") values.add(v);
+      else if (typeof v === "number") digits.add(String(v));
+    }
+  })(when);
+
+  const lost: string[] = [];
+  for (const m of cond.matchAll(/\bqq(\d+)\b/g)) {
+    const q = text.quotes[Number(m[1])];
+    if (!values.has(q)) lost.push(`"${q}"`);
+  }
+  // a fact the keyword table leaves undefined (say a 15-minute window) was
+  // read on purpose, and its numbers have nowhere to go
+  const undef = JSON.stringify(when).includes(`"fact":"${UNDEFINED}"`);
+  for (const m of cond.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?![\w.])/g)) {
+    if (!undef && !digits.has(String(Number(m[0])))) lost.push(m[0]);
+  }
+  for (const [word, value] of Object.entries(CHECKED_WORDS)) {
+    if (new RegExp(`\\b${word}\\b`).test(cond) && !values.has(value)) lost.push(word);
+  }
+  const bands: Record<string, string> = { band_60plus: "60+", band_18_25: "18-25", band_26_35: "26-35", band_36_45: "36-45", band_46_59: "46-59" };
+  for (const [tok, value] of Object.entries(bands)) {
+    if (cond.includes(tok) && !values.has(value)) lost.push(value);
+  }
+  const mult = /\b(\d+(?:\.\d+)? times (?:the|their|his|her|its|of|as)|twice|double|triple|half (?:of|the))\b/.exec(cond);
+  if (mult) lost.push(mult[0]);
+  return lost;
+}

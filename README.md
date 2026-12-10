@@ -38,7 +38,8 @@ request ─► validate ─► session (per session_id) ─► sequencer ─► 
   doesn't exist) becomes a missing fact, as the spec requires. A rule that can't be read is skipped and
   the ruleset is still ACKed, because a 422 would fail the event anyway.
 - **AI fallback** (`src/rules/llm.ts`, optional): when `LLM_API_KEY` is set and the parser can't map some
-  phrase of a rule, that one rule is sent to an OpenAI-compatible API (OpenRouter by default). The answer
+  phrase of a rule, or its result seems to have dropped part of the text (a number, quoted value or enum word
+  like NPSB that appears nowhere in the compiled condition, or a multiplier like "3 times"), that one rule is sent to an OpenAI-compatible API (OpenRouter by default). The answer
   is checked strictly against the keyword table and operator types, the outcome words still come from the
   parser, results are cached per rule text, calls are capped (`LLM_MAX_CALLS`, default 300) and time out
   after 4.5 s. If anything fails, the parser's own result is used.
