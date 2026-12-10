@@ -368,7 +368,7 @@ function windowName(base: Record<number, string>, w: number | null): string {
 // Includes the current event? ("counting this one", "this transfer included")
 function includesCurrent(s: string): boolean {
   if (/\bnot (counting|including)\b|\bexcluding\b|\bother than this\b/.test(s)) return false;
-  return /\b(counting|including) (this|the current)\b|\b(this|the current) (one|transfer|payment|event)( also)? (counts|included|counted)\b|\bincluding it\b|\binclusive of\b/.test(s);
+  return /\b(counting|including|together with|plus|as well as|along with) (this|the current)\b|\b(this|the current) (one|transfer|payment|event) (is |being )?(counted|included)\b|\b(this|the current) (one|transfer|payment|event)( also)? (counts|included|counted)\b|\bincluding it\b|\binclusive of\b/.test(s);
 }
 
 // Maps a leaf phrase (without its comparison) to a keyword.
@@ -589,7 +589,10 @@ function parseLeaf(s: string, text: Text): Condition {
     if (/^(it|this|the event) (is|was) an? /.test(s)) {
       for (const [re, type] of TYPE_WORDS) if (re.test(s)) return { fact: "event.type", op: "eq", value: type };
     }
-    throw new Error(`no comparison in "${s}"`);
+    // We can't read this part. Treat it as a fact we don't have (always
+    // false) so the rest of the rule still works.
+    console.warn(`could not read condition "${s}"`);
+    return { fact: UNDEFINED, op: "eq", value: true };
   }
 
   // implied leaves win when the comparison is only part of their wording (e.g. "aged 60 or more")
