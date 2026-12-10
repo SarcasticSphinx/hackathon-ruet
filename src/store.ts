@@ -13,6 +13,9 @@ const pool = url ? new Pool({ connectionString: url, max: 3, ssl: local ? false 
 
 let queue: Promise<unknown> = Promise.resolve();
 
+// Small counters for GET /status, to check the backup is working.
+export const stats = { saved: 0, failed: 0, lastError: "", restoredSessions: 0 };
+
 export const storeEnabled = () => pool !== null;
 
 export async function initStore() {
@@ -37,7 +40,12 @@ export function saveEvent(sessionId: string, seq: number, payload: string) {
         [sessionId, seq, payload],
       ),
     )
-    .catch((err) => console.error("db save failed:", err.message));
+    .then(() => stats.saved++)
+    .catch((err) => {
+      stats.failed++;
+      stats.lastError = err.message;
+      console.error("db save failed:", err.message);
+    });
 }
 
 // Events from the last 3 days, grouped by session in seq order.

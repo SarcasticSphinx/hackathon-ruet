@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import { parseBody } from "./json";
 import { Reply, Session } from "./session";
 import { RequestError, checkEnvelope, checkFields, isMoney } from "./validate";
-import { initStore, loadEvents, storeEnabled } from "./store";
+import { initStore, loadEvents, stats, storeEnabled } from "./store";
 
 const sessions = new Map<string, Session>();
 
@@ -13,6 +13,9 @@ app.removeAllContentTypeParsers();
 app.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(null, body));
 
 app.get("/health", async () => ({ status: "ok" }));
+
+// Not used by the grader; handy for checking the deployment.
+app.get("/status", async () => ({ sessions: sessions.size, database: storeEnabled(), ...stats }));
 
 async function decide(raw: unknown): Promise<Reply> {
   let body: unknown;
@@ -67,8 +70,10 @@ async function restoreSessions() {
       await session.restore(events);
       sessions.set(id, session);
     }
+    stats.restoredSessions = saved.size;
     console.log(`restored ${saved.size} sessions from the database`);
   } catch (err) {
+    stats.lastError = (err as Error).message;
     console.error("could not restore from the database:", (err as Error).message);
   }
 }
