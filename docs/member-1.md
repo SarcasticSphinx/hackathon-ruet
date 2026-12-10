@@ -15,7 +15,7 @@ covers deployment (Dockerfile, Railway) and the README.
 
 We submit the project in the team repo **mirzawajihali/bytecity-hackathon-preli**. The complete, tested project lives in **SarcasticSphinx/hackathon-ruet**, which is our reference: you take your files from it, commit them in the team repo and push your own branch there.
 
-You work on the branch `member-1` and make 6 commits (the first one goes straight to `main`, because everyone else branches from it). Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
+You work on the branch `feature/server-validation` and make 6 commits (the first one goes straight to `main`, because everyone else branches from it). Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
 
 | Step | File | Lines |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ dist
 git add package.json package-lock.json tsconfig.json .gitignore
 git commit -m "Set up the TypeScript + Fastify project" -m "Adds pg for the optional Postgres backup, tsx for development, the build/start/dev scripts and Node 22 as the minimum engine (the JSON reviver we rely on needs it). The lock file pins the exact versions used on Railway."
 git push -u origin main
-git checkout -b member-1   # the rest of your steps go on your branch
+git checkout -b feature/server-validation   # the rest of your steps go on your branch
 ```
 
 Tell the team the setup is on `main`, so Members 2, 3 and 4 can start.
@@ -735,7 +735,7 @@ git commit -m "Add a README explaining how the service works and how to run it" 
 ## Push your branch
 
 ```bash
-git push -u origin member-1
+git push -u origin feature/server-validation
 ```
 
 Then tell the team lead it's pushed. Don't push anything else to `main`; the branches are merged together at the end. Push by **9:15 PM Dhaka time** at the latest.

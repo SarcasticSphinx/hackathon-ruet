@@ -11,7 +11,7 @@ restart doesn't lose the night.
 
 We submit the project in the team repo **mirzawajihali/bytecity-hackathon-preli**. The complete, tested project lives in **SarcasticSphinx/hackathon-ruet**, which is our reference: you take your files from it, commit them in the team repo and push your own branch there.
 
-You work on the branch `member-2` and make 2 commits. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
+You work on the branch `feature/session-ledger` and make 2 commits. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
 
 | Step | File | Lines |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ git fetch ruet
 
 ```bash
 git pull origin main
-git checkout -b member-2
+git checkout -b feature/session-ledger
 ```
 
 Each step has two ways to create the files. Copy the file from the reference project with `git checkout ruet/main -- <file>` (fastest, and exactly the right content), or paste the code shown. If you paste, the file must end up exactly the same, or the merge will stop on it.
@@ -490,7 +490,7 @@ git commit -m "Back up every processed event to Postgres so a restart doesn't lo
 ## Push your branch
 
 ```bash
-git push -u origin member-2
+git push -u origin feature/session-ledger
 ```
 
 Then tell the team lead it's pushed. Don't push anything else to `main`; the branches are merged together at the end. Push by **9:15 PM Dhaka time** at the latest.

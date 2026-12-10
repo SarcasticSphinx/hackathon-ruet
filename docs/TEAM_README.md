@@ -30,19 +30,20 @@ first, then skim the others so you can answer questions about the whole service.
 1. **Member 1 goes first.** Member 1's Step 1 is the project setup (package files and tsconfig). It is
    committed straight to `main` of the team repo and pushed, and Member 1 tells the team.
 2. **Members 2, 3 and 4** then clone the team repo, pull `main` and create their branch from it.
-   Member 1 carries on with the rest of their steps on `member-1`.
+   Member 1 carries on with the rest of their steps on `feature/server-validation`.
 3. Everyone follows their doc from top to bottom: one commit per step, with the exact `git add` and
    `git commit` lines given. Files are taken from the reference project with
    `git checkout ruet/main -- <file>` (the doc shows how to add the `ruet` remote), or pasted from the
    code in the doc. Either way the file must end up exactly the same as in the reference.
-4. Everyone pushes their branch to the team repo: `git push -u origin member-N`.
+4. Everyone pushes their branch to the team repo: `git push -u origin <your branch>` (the exact
+   command is at the end of each doc).
 
 | Member | Branch | Commits |
 | --- | --- | --- |
-| Member 1 | `main` (setup), then `member-1` | 1 + 5 |
-| Member 2 | `member-2` | 2 |
-| Member 3 | `member-3` | 5 |
-| Member 4 | `member-4` | 4 |
+| Member 1 | `main` (setup), then `feature/server-validation` | 1 + 5 |
+| Member 2 | `feature/session-ledger` | 2 |
+| Member 3 | `feature/rule-engine-facts` | 5 |
+| Member 4 | `feature/rule-parser-ai` | 4 |
 
 A branch on its own won't build, because the parts import each other. That's expected: the merged
 `main` builds and passes the tests. The whole flow was tried out end to end (with an empty team repo

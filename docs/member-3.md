@@ -11,7 +11,7 @@ owns the test scripts that check the whole service against Night 0 and the edge 
 
 We submit the project in the team repo **mirzawajihali/bytecity-hackathon-preli**. The complete, tested project lives in **SarcasticSphinx/hackathon-ruet**, which is our reference: you take your files from it, commit them in the team repo and push your own branch there.
 
-You work on the branch `member-3` and make 5 commits. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
+You work on the branch `feature/rule-engine-facts` and make 5 commits. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
 
 | Step | File | Lines |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ git fetch ruet
 
 ```bash
 git pull origin main
-git checkout -b member-3
+git checkout -b feature/rule-engine-facts
 ```
 
 Each step has two ways to create the files. Copy the file from the reference project with `git checkout ruet/main -- <file>` (fastest, and exactly the right content), or paste the code shown. If you paste, the file must end up exactly the same, or the merge will stop on it.
@@ -1095,7 +1095,7 @@ git commit -m "Add an edge-case test pass covering every pitfall we listed" -m "
 ## Push your branch
 
 ```bash
-git push -u origin member-3
+git push -u origin feature/rule-engine-facts
 ```
 
 Then tell the team lead it's pushed. Don't push anything else to `main`; the branches are merged together at the end. Push by **9:15 PM Dhaka time** at the latest.
