@@ -1,5 +1,10 @@
 # Team guide: how to use these docs
 
+We submit in the team repo **[mirzawajihali/bytecity-hackathon-preli](https://github.com/mirzawajihali/bytecity-hackathon-preli)**.
+**SarcasticSphinx/hackathon-ruet** (this repo) is the complete, tested reference project and the one
+running live on Railway. Each member builds their part in the team repo by taking files from this
+reference, commits them with their own name, and pushes their own branch.
+
 The project is split into four parts, one per team member. Each member doc lists the files of that
 part, the key code, the commits that built it and an explanation of how it works. Read your own doc
 first, then skim the others so you can answer questions about the whole service.
@@ -20,47 +25,46 @@ first, then skim the others so you can answer questions about the whole service.
 4. **Member 4**: those compiled rules came from the English sentences in `SESSION_START` and
    `RULES_UPDATE`, through the parser and, only when needed, the AI fallback.
 
-## Pushing your part
+## Order of work
 
-Your member doc is a step-by-step workflow. Follow it from top to bottom:
-
-1. **Before you start:** clone the repo, set your own git name and email, and create your branch from
-   the first project-setup commit: `git checkout -b member-1 23be1d0` (use your own number). On the
-   latest main your files already exist, so a branch from there would have nothing to commit.
-2. **Each step:** create the files the step names, read the explanation, then run the `git add` and
-   `git commit` lines exactly as given. The fastest and safest way to create a file is
-   `git checkout origin/main -- <file>`, which copies the final version. The full code is also in the
-   doc if you'd rather paste it. Either way the file must end up identical to main, or the merge will
-   conflict.
-3. **Push:** `git push -u origin member-1` and tell the team lead.
+1. **Member 1 goes first.** Member 1's Step 1 is the project setup (package files and tsconfig). It is
+   committed straight to `main` of the team repo and pushed, and Member 1 tells the team.
+2. **Members 2, 3 and 4** then clone the team repo, pull `main` and create their branch from it.
+   Member 1 carries on with the rest of their steps on `member-1`.
+3. Everyone follows their doc from top to bottom: one commit per step, with the exact `git add` and
+   `git commit` lines given. Files are taken from the reference project with
+   `git checkout ruet/main -- <file>` (the doc shows how to add the `ruet` remote), or pasted from the
+   code in the doc. Either way the file must end up exactly the same as in the reference.
+4. Everyone pushes their branch to the team repo: `git push -u origin member-N`.
 
 | Member | Branch | Commits |
 | --- | --- | --- |
-| Member 1 | `member-1` | 6 |
+| Member 1 | `main` (setup), then `member-1` | 1 + 5 |
 | Member 2 | `member-2` | 2 |
 | Member 3 | `member-3` | 5 |
 | Member 4 | `member-4` | 4 |
 
-A branch on its own won't build (the parts import each other). That's expected. The merged main
-builds and passes every test, and the merge has been tried out: the four branches combined give
-exactly the files on main.
-
-Please don't push straight to `main`. Every push to `main` redeploys the live service on Railway.
+A branch on its own won't build, because the parts import each other. That's expected: the merged
+`main` builds and passes the tests. The whole flow was tried out end to end (with an empty team repo
+and with one that already has a README): the four branches merge cleanly and give exactly the files
+of the reference project.
 
 ## Merging
 
 When all four branches are pushed, the team lead asks for the merge. The branches are merged into
-`main` together, in one push, so Railway redeploys only once. After that the live service is checked
-(`/health`, `/status` and the Night 0 replay).
+`main` of the team repo together. If a file in a branch differs from the reference (a typo while
+pasting, say), the merge stops on it; copy the file again with `git checkout ruet/main -- <file>`,
+commit and push.
 
-If a file in a branch differs from main (a typo while pasting, say), the merge will stop on it. In that
-case copy the file from main again with `git checkout origin/main -- <file>`, commit and push.
+The live service stays on this reference repo's Railway deployment, so nothing pushed to the team repo
+changes it.
 
 ## Deadline
 
-Submissions lock at **10:00 PM Dhaka time on 10 Dec 2026**. Nothing can be pushed or redeployed after
-that, and the service has to stay up until 12 Dec, 10:00 PM. So:
+Submissions lock at **10:00 PM Dhaka time on 10 Dec 2026**. Nothing can be pushed after that, and the
+live service has to stay up until 12 Dec, 10:00 PM. So:
 
-- push your branch by **9:15 PM**,
-- the merge into `main` happens by **9:30 PM**, which leaves time to check the redeploy,
-- after 10 PM, don't push anything to any branch of this repo.
+- Member 1 pushes the setup commit to `main` right away,
+- everyone pushes their branch by **9:15 PM**,
+- the merge into `main` happens by **9:30 PM**,
+- after 10 PM, don't push anything to either repo.

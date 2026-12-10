@@ -9,7 +9,9 @@ owns the test scripts that check the whole service against Night 0 and the edge 
 
 ## Your workflow at a glance
 
-You work on the branch `member-3`. You'll make 5 commits, one per step below. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
+We submit the project in the team repo **mirzawajihali/bytecity-hackathon-preli**. The complete, tested project lives in **SarcasticSphinx/hackathon-ruet**, which is our reference: you take your files from it, commit them in the team repo and push your own branch there.
+
+You work on the branch `member-3` and make 5 commits. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
 
 | Step | File | Lines |
 | --- | --- | --- |
@@ -25,16 +27,24 @@ You work on the branch `member-3`. You'll make 5 commits, one per step below. Ea
 Do this once. Use your own name and email so the commits show up as yours on GitHub.
 
 ```bash
-git clone https://github.com/SarcasticSphinx/hackathon-ruet.git
-cd hackathon-ruet
+git clone https://github.com/mirzawajihali/bytecity-hackathon-preli.git
+cd bytecity-hackathon-preli
 git config user.name "Your Name"
 git config user.email "you@example.com"
-git checkout -b member-3 23be1d0   # start from the project-setup commit
+
+# the reference project, to copy files from
+git remote add ruet https://github.com/SarcasticSphinx/hackathon-ruet.git
+git fetch ruet
 ```
 
-Your branch starts from `23be1d0` (the first project-setup commit), not from the latest main. On main these files already exist, so starting from there would leave nothing to commit. Your files will be identical to main's, so the merge goes in cleanly.
+**Wait until Member 1 says the setup commit is on `main`.** Then create your branch from it:
 
-Each step has two ways to create the files. Paste the code shown, or copy the file straight from main with `git checkout origin/main -- <file>`, which gives exactly the same content. Copying is faster and avoids typos, especially for the long files.
+```bash
+git pull origin main
+git checkout -b member-3
+```
+
+Each step has two ways to create the files. Copy the file from the reference project with `git checkout ruet/main -- <file>` (fastest, and exactly the right content), or paste the code shown. If you paste, the file must end up exactly the same, or the merge will stop on it.
 
 ## Steps
 
@@ -44,11 +54,10 @@ Each step has two ways to create the files. Paste the code shown, or copy the fi
 
 Everything a rule can ask about. `FEATURES` is the keyword table: each entry says which event types count, the key (account, customer, card, device or payee), the window in minutes, an optional filter and the aggregate. `BUILTINS` are the built-in facts (`account.balance`, `txn.hour`, `txn.geo_is_home`, ...). `factValue(name)` resolves `event.*` paths, features and built-ins; anything else is missing.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/features.ts
+git checkout ruet/main -- src/features.ts
 ```
 
 <details><summary><code>src/features.ts</code> (236 lines)</summary>
@@ -307,11 +316,10 @@ git commit -m "Add built-in facts and the history features from the keyword tabl
 
 Evaluates compiled rules. Leaves use strict operators (a boolean never equals 1, a missing fact never matches), groups are `all`, `any` and `not`. `sortRules` orders by priority and then id in code-point order. `runRules` stops at a rule that says so, picks the most severe decision when several match, and lists their reasons in order.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/rules/engine.ts
+git checkout ruet/main -- src/rules/engine.ts
 ```
 
 <details><summary><code>src/rules/engine.ts</code> (116 lines)</summary>
@@ -450,11 +458,10 @@ git commit -m "Add the rule evaluation engine" -m "Operators are strict with no 
 
 `night0.json` is the practice night from the organisers. `replay.ts` sends each delivery to a running service (with a fresh session id) and compares every answer with the expected one. Run it with `npx tsx test/replay.ts test/night0.json http://localhost:3000`.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- test/night0.json test/replay.ts
+git checkout ruet/main -- test/night0.json test/replay.ts
 ```
 
 `test/night0.json` is a data file (6,336 bytes), so copy it with the command above rather than pasting it.
@@ -541,11 +548,10 @@ git commit -m "Add the Night 0 replay script" -m "Replays a night file against a
 
 Scenario tests against a running server: validation errors, duplicates and payload mismatch, out-of-order delivery and the gap timeout, the ledger, a burst of concurrent requests, rule ordering, a mid-night `RULES_UPDATE` and analyst verdicts.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- test/scenarios.ts
+git checkout ruet/main -- test/scenarios.ts
 ```
 
 <details><summary><code>test/scenarios.ts</code> (163 lines)</summary>
@@ -731,11 +737,10 @@ git commit -m "Add scenario tests for ordering, the ledger, rule changes and ver
 
 86 edge-case checks grouped into validation, idempotency and out-of-order, ledger, rules engine, facts and features, and isolation and concurrency. It exports `runEdge()` so the same code can be bundled and run against the live service from a browser. Run it with `npx tsx test/edge.ts http://localhost:3000`.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- test/edge.ts
+git checkout ruet/main -- test/edge.ts
 ```
 
 <details><summary><code>test/edge.ts</code> (335 lines)</summary>
@@ -1093,7 +1098,7 @@ git commit -m "Add an edge-case test pass covering every pitfall we listed" -m "
 git push -u origin member-3
 ```
 
-Then tell the team lead it's pushed. Don't push to `main` yourself: every push to main redeploys the live service. Push by **9:15 PM Dhaka time** at the latest.
+Then tell the team lead it's pushed. Don't push anything else to `main`; the branches are merged together at the end. Push by **9:15 PM Dhaka time** at the latest.
 
 ## How it works
 
@@ -1145,7 +1150,7 @@ locally and against the live service.
 
 ## Where this came from
 
-These are the commits on main that built this part, in order. Your steps above produce the same final files.
+These are the commits in the reference project (hackathon-ruet) that built this part. Your steps produce the same final files.
 
 - `10896fe` Add built-in facts and history features
 - `a5df47a` Add rule evaluation engine

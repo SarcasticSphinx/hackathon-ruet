@@ -13,7 +13,9 @@ covers deployment (Dockerfile, Railway) and the README.
 
 ## Your workflow at a glance
 
-You work on the branch `member-1`. You'll make 6 commits, one per step below. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
+We submit the project in the team repo **mirzawajihali/bytecity-hackathon-preli**. The complete, tested project lives in **SarcasticSphinx/hackathon-ruet**, which is our reference: you take your files from it, commit them in the team repo and push your own branch there.
+
+You work on the branch `member-1` and make 6 commits (the first one goes straight to `main`, because everyone else branches from it). Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
 
 | Step | File | Lines |
 | --- | --- | --- |
@@ -34,31 +36,35 @@ You work on the branch `member-1`. You'll make 6 commits, one per step below. Ea
 Do this once. Use your own name and email so the commits show up as yours on GitHub.
 
 ```bash
-git clone https://github.com/SarcasticSphinx/hackathon-ruet.git
-cd hackathon-ruet
+git clone https://github.com/mirzawajihali/bytecity-hackathon-preli.git
+cd bytecity-hackathon-preli
 git config user.name "Your Name"
 git config user.email "you@example.com"
-git checkout -b member-1 23be1d0   # start from the project-setup commit
+
+# the reference project, to copy files from
+git remote add ruet https://github.com/SarcasticSphinx/hackathon-ruet.git
+git fetch ruet
 ```
 
-Your branch starts from `23be1d0` (the first project-setup commit), not from the latest main. On main these files already exist, so starting from there would leave nothing to commit. Your files will be identical to main's, so the merge goes in cleanly.
+You go first: your Step 1 is the project setup, and it goes straight to `main` of the team repo so the other three can branch from it. Push it as soon as you can and tell the team. If the team repo is still empty, `git clone` warns that you cloned an empty repository; that's fine.
 
-Each step has two ways to create the files. Paste the code shown, or copy the file straight from main with `git checkout origin/main -- <file>`, which gives exactly the same content. Copying is faster and avoids typos, especially for the long files.
+Each step has two ways to create the files. Copy the file from the reference project with `git checkout ruet/main -- <file>` (fastest, and exactly the right content), or paste the code shown. If you paste, the file must end up exactly the same, or the merge will stop on it.
 
 ## Steps
 
-### Step 1: Finish the project setup with the final dependencies and scripts
+### Step 1: Set up the TypeScript + Fastify project
 
 **Files:** `package.json`, `package-lock.json`, `tsconfig.json`, `.gitignore`
 
 Bring the project setup to its final form: TypeScript in strict mode, Fastify for HTTP, `pg` for the optional Neon backup, and the `build`, `start` and `dev` scripts. `package-lock.json` pins the exact versions, so copy it rather than typing it. Run `npm install` afterwards.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- package.json package-lock.json tsconfig.json .gitignore
+git checkout ruet/main -- package.json package-lock.json tsconfig.json .gitignore
 ```
+
+Then install the dependencies so you can build later: `npm install`.
 
 <details><summary><code>package.json</code> (26 lines)</summary>
 
@@ -128,8 +134,12 @@ dist
 
 ```bash
 git add package.json package-lock.json tsconfig.json .gitignore
-git commit -m "Finish the project setup with the final dependencies and scripts" -m "Adds pg for the optional Postgres backup, tsx for development, the build/start/dev scripts and Node 22 as the minimum engine (the JSON reviver we rely on needs it). The lock file pins the exact versions used on Railway."
+git commit -m "Set up the TypeScript + Fastify project" -m "Adds pg for the optional Postgres backup, tsx for development, the build/start/dev scripts and Node 22 as the minimum engine (the JSON reviver we rely on needs it). The lock file pins the exact versions used on Railway."
+git push -u origin main
+git checkout -b member-1   # the rest of your steps go on your branch
 ```
+
+Tell the team the setup is on `main`, so Members 2, 3 and 4 can start.
 
 ### Step 2: Add JSON and timestamp helpers
 
@@ -137,11 +147,10 @@ git commit -m "Finish the project setup with the final dependencies and scripts"
 
 Two small helpers used everywhere. `json.ts` parses the body while remembering which numbers were written with a decimal point (so `100.0` can be rejected as an amount), and builds a canonical, key-sorted JSON string used to compare duplicate payloads. `time.ts` checks that timestamps look exactly like `2026-12-10T22:30:00+06:00` and are real dates, and gives the Dhaka clock hour and minute/day differences.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/json.ts src/time.ts
+git checkout ruet/main -- src/json.ts src/time.ts
 ```
 
 <details><summary><code>src/json.ts</code> (36 lines)</summary>
@@ -257,11 +266,10 @@ git commit -m "Add JSON and timestamp helpers" -m "JSON.parse turns 100.0 into 1
 
 All request validation. `checkEnvelope` checks the five envelope fields, `checkFields` checks the fields of each event type (customer block, counterparty, merchant, enums, config and ruleset). Every problem becomes a `RequestError` with the exact status and code from the problem statement (`MALFORMED_JSON`, `MISSING_FIELD`, `INVALID_FIELD`, `UNKNOWN_TYPE`).
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/validate.ts
+git checkout ruet/main -- src/validate.ts
 ```
 
 <details><summary><code>src/validate.ts</code> (167 lines)</summary>
@@ -451,11 +459,10 @@ git commit -m "Add request validation for every event type" -m "Checks the envel
 
 The Fastify app. It keeps the raw body text (so `json.ts` can spot floats), serves `GET /health` and `GET /status`, and runs `POST /decide` in the fixed validation order: JSON, envelope, `SESSION_START` creates the night, `UNKNOWN_SESSION`, type fields, `UNKNOWN_ACCOUNT`. On startup it restores saved nights from the database before listening. Note: this file imports Member 2's and Member 4's modules, so the project only builds once all four branches are merged.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/server.ts
+git checkout ruet/main -- src/server.ts
 ```
 
 <details><summary><code>src/server.ts</code> (91 lines)</summary>
@@ -569,11 +576,10 @@ git commit -m "Wire up the Fastify server with /health, /decide and /status" -m 
 
 How Railway builds and runs the service: Node 22 slim image, `npm ci`, `npm run build`, drop dev dependencies, start `node dist/server.js`. Railway sets `PORT`.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- Dockerfile .dockerignore
+git checkout ruet/main -- Dockerfile .dockerignore
 ```
 
 <details><summary><code>Dockerfile</code> (9 lines)</summary>
@@ -616,11 +622,10 @@ git commit -m "Add a Dockerfile for the Railway deployment" -m "Builds the TypeS
 
 The project README: what the service does, the endpoints, how each part works, how to run it locally, the environment variables (`PORT`, `DATABASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `LLM_MAX_CALLS`) and how to run the tests.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- README.md
+git checkout ruet/main -- README.md
 ```
 
 <details><summary><code>README.md</code> (90 lines)</summary>
@@ -733,7 +738,7 @@ git commit -m "Add a README explaining how the service works and how to run it" 
 git push -u origin member-1
 ```
 
-Then tell the team lead it's pushed. Don't push to `main` yourself: every push to main redeploys the live service. Push by **9:15 PM Dhaka time** at the latest.
+Then tell the team lead it's pushed. Don't push anything else to `main`; the branches are merged together at the end. Push by **9:15 PM Dhaka time** at the latest.
 
 ## How it works
 
@@ -802,7 +807,7 @@ app.post("/decide", async (req, reply) => {
 
 ## Where this came from
 
-These are the commits on main that built this part, in order. Your steps above produce the same final files.
+These are the commits in the reference project (hackathon-ruet) that built this part. Your steps produce the same final files.
 
 - `23be1d0` Set up TypeScript + Fastify project
 - `b3d2e1d` Add request validation and timestamp helpers

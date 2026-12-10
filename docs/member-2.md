@@ -9,7 +9,9 @@ restart doesn't lose the night.
 
 ## Your workflow at a glance
 
-You work on the branch `member-2`. You'll make 2 commits, one per step below. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
+We submit the project in the team repo **mirzawajihali/bytecity-hackathon-preli**. The complete, tested project lives in **SarcasticSphinx/hackathon-ruet**, which is our reference: you take your files from it, commit them in the team repo and push your own branch there.
+
+You work on the branch `member-2` and make 2 commits. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
 
 | Step | File | Lines |
 | --- | --- | --- |
@@ -21,16 +23,24 @@ You work on the branch `member-2`. You'll make 2 commits, one per step below. Ea
 Do this once. Use your own name and email so the commits show up as yours on GitHub.
 
 ```bash
-git clone https://github.com/SarcasticSphinx/hackathon-ruet.git
-cd hackathon-ruet
+git clone https://github.com/mirzawajihali/bytecity-hackathon-preli.git
+cd bytecity-hackathon-preli
 git config user.name "Your Name"
 git config user.email "you@example.com"
-git checkout -b member-2 23be1d0   # start from the project-setup commit
+
+# the reference project, to copy files from
+git remote add ruet https://github.com/SarcasticSphinx/hackathon-ruet.git
+git fetch ruet
 ```
 
-Your branch starts from `23be1d0` (the first project-setup commit), not from the latest main. On main these files already exist, so starting from there would leave nothing to commit. Your files will be identical to main's, so the merge goes in cleanly.
+**Wait until Member 1 says the setup commit is on `main`.** Then create your branch from it:
 
-Each step has two ways to create the files. Paste the code shown, or copy the file straight from main with `git checkout origin/main -- <file>`, which gives exactly the same content. Copying is faster and avoids typos, especially for the long files.
+```bash
+git pull origin main
+git checkout -b member-2
+```
+
+Each step has two ways to create the files. Copy the file from the reference project with `git checkout ruet/main -- <file>` (fastest, and exactly the right content), or paste the code shown. If you paste, the file must end up exactly the same, or the merge will stop on it.
 
 ## Steps
 
@@ -40,11 +50,10 @@ Each step has two ways to create the files. Paste the code shown, or copy the fi
 
 The `Session` class, one per night. `submit()` handles duplicates (`PAYLOAD_MISMATCH`, `STALE_SEQ`) and parks events that arrive early. `drain()` processes everything that is next in `seq` order and arms the gap timer when blocked; `giveUp()` skips all missing seqs together when it fires. `process()` routes each type, `money()` is the decision pipeline (money in, frozen, funds, rules, hold capacity per Dhaka hour, freeze, apply) and `verdict()` releases or captures holds. `restore()` replays saved events after a restart.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/session.ts
+git checkout ruet/main -- src/session.ts
 ```
 
 <details><summary><code>src/session.ts</code> (304 lines)</summary>
@@ -371,11 +380,10 @@ git commit -m "Add the per-night sequencer, ledger and decision pipeline" -m "Ev
 
 The optional Postgres (Neon) backup, switched on by `DATABASE_URL`. After each processed event `saveEvent()` inserts it into `night_events` in the background (retrying up to three times), so the database never slows `/decide`. `loadEvents()` reads back the nights active in the last six hours for `restore()`. The pool has an error listener so a dropped connection can't crash the process.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/store.ts
+git checkout ruet/main -- src/store.ts
 ```
 
 <details><summary><code>src/store.ts</code> (87 lines)</summary>
@@ -485,7 +493,7 @@ git commit -m "Back up every processed event to Postgres so a restart doesn't lo
 git push -u origin member-2
 ```
 
-Then tell the team lead it's pushed. Don't push to `main` yourself: every push to main redeploys the live service. Push by **9:15 PM Dhaka time** at the latest.
+Then tell the team lead it's pushed. Don't push anything else to `main`; the branches are merged together at the end. Push by **9:15 PM Dhaka time** at the latest.
 
 ## How it works
 
@@ -558,7 +566,7 @@ export function saveEvent(sessionId: string, seq: number, payload: string, attem
 
 ## Where this came from
 
-These are the commits on main that built this part, in order. Your steps above produce the same final files.
+These are the commits in the reference project (hackathon-ruet) that built this part. Your steps produce the same final files.
 
 - `e7839bd` Add per-session sequencer and ledger pipeline
 - `c24b530` Back up nights to Postgres (Neon) so a restart doesn't lose them

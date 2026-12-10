@@ -10,7 +10,9 @@ only the sentences the parser can't read with confidence.
 
 ## Your workflow at a glance
 
-You work on the branch `member-4`. You'll make 4 commits, one per step below. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
+We submit the project in the team repo **mirzawajihali/bytecity-hackathon-preli**. The complete, tested project lives in **SarcasticSphinx/hackathon-ruet**, which is our reference: you take your files from it, commit them in the team repo and push your own branch there.
+
+You work on the branch `member-4` and make 4 commits. Each step says which files to create, gives the full code, explains what it does, and gives the exact git commands and commit message.
 
 | Step | File | Lines |
 | --- | --- | --- |
@@ -25,16 +27,24 @@ You work on the branch `member-4`. You'll make 4 commits, one per step below. Ea
 Do this once. Use your own name and email so the commits show up as yours on GitHub.
 
 ```bash
-git clone https://github.com/SarcasticSphinx/hackathon-ruet.git
-cd hackathon-ruet
+git clone https://github.com/mirzawajihali/bytecity-hackathon-preli.git
+cd bytecity-hackathon-preli
 git config user.name "Your Name"
 git config user.email "you@example.com"
-git checkout -b member-4 23be1d0   # start from the project-setup commit
+
+# the reference project, to copy files from
+git remote add ruet https://github.com/SarcasticSphinx/hackathon-ruet.git
+git fetch ruet
 ```
 
-Your branch starts from `23be1d0` (the first project-setup commit), not from the latest main. On main these files already exist, so starting from there would leave nothing to commit. Your files will be identical to main's, so the merge goes in cleanly.
+**Wait until Member 1 says the setup commit is on `main`.** Then create your branch from it:
 
-Each step has two ways to create the files. Paste the code shown, or copy the file straight from main with `git checkout origin/main -- <file>`, which gives exactly the same content. Copying is faster and avoids typos, especially for the long files.
+```bash
+git pull origin main
+git checkout -b member-4
+```
+
+Each step has two ways to create the files. Copy the file from the reference project with `git checkout ruet/main -- <file>` (fastest, and exactly the right content), or paste the code shown. If you paste, the file must end up exactly the same, or the merge will stop on it.
 
 ## Steps
 
@@ -44,11 +54,10 @@ Each step has two ways to create the files. Paste the code shown, or copy the fi
 
 Turns one English rule into a compiled rule. `prepare()` normalises the text and protects quoted values, parentheses, "or more", age bands and lists. `parseOutcome()` reads the decision, reason, freeze and stop words. `parseGroup()` splits the condition into `all`/`any`/`not` groups (both/either, list headers, "it is not the case that"), and `parseLeaf()`/`identify()` map each phrase to a fact, operator and value from the keyword table. `lostParts()` checks that every number, quoted value and enum word in the sentence made it into the result.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/rules/parser.ts
+git checkout ruet/main -- src/rules/parser.ts
 ```
 
 <details><summary><code>src/rules/parser.ts</code> (710 lines)</summary>
@@ -781,11 +790,10 @@ git commit -m "Add the English rule parser" -m "Deterministic, no AI needed for 
 
 Compiles a whole ruleset. Each enabled rule is parsed (cached by its text); if the parser left something unread or dropped a value, the rule goes to the AI fallback, keeping the parser's outcome words. A rule that can't be read is left out and the rest still run, so a ruleset is always acknowledged.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/rules/compile.ts
+git checkout ruet/main -- src/rules/compile.ts
 ```
 
 <details><summary><code>src/rules/compile.ts</code> (55 lines)</summary>
@@ -863,11 +871,10 @@ git commit -m "Add the ruleset compiler with caching and the AI hand-off" -m "Ru
 
 The optional AI fallback through OpenRouter (any OpenAI-compatible API). It only runs when `LLM_API_KEY` is set. The prompt carries the rule conventions and keyword list; the answer is checked strictly (known facts, valid operators and value types, freeze only on DECLINE). Calls are cached, capped by `LLM_MAX_CALLS` (default 300) and time out after 4.5 s, well inside the 8 s limit.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- src/rules/llm.ts
+git checkout ruet/main -- src/rules/llm.ts
 ```
 
 <details><summary><code>src/rules/llm.ts</code> (159 lines)</summary>
@@ -1049,11 +1056,10 @@ git commit -m "Add an optional AI fallback for rule phrases the parser can't map
 
 `phrases.json` holds 68 known rule phrasings with their expected compiled output. `parse.ts` checks them all, checks that none of them gets flagged as dropping a value, and checks that four known misreads are caught. Run `npx tsx test/parse.ts`, or pass a sentence to see what it compiles to.
 
-**Create the files** (or copy them from main):
+**Create the files** (or paste the code below):
 
 ```bash
-git fetch origin
-git checkout origin/main -- test/parse.ts test/phrases.json
+git checkout ruet/main -- test/parse.ts test/phrases.json
 ```
 
 <details><summary><code>test/parse.ts</code> (44 lines)</summary>
@@ -1122,7 +1128,7 @@ git commit -m "Add parser regression checks for 68 phrasings and 4 known misread
 git push -u origin member-4
 ```
 
-Then tell the team lead it's pushed. Don't push to `main` yourself: every push to main redeploys the live service. Push by **9:15 PM Dhaka time** at the latest.
+Then tell the team lead it's pushed. Don't push anything else to `main`; the branches are merged together at the end. Push by **9:15 PM Dhaka time** at the latest.
 
 ## How it works
 
@@ -1181,7 +1187,7 @@ off or fails, the parser's own result is used. Live, the whole test run cost wel
 
 ## Where this came from
 
-These are the commits on main that built this part, in order. Your steps above produce the same final files.
+These are the commits in the reference project (hackathon-ruet) that built this part. Your steps produce the same final files.
 
 - `2e573f0` Add English rule parser and ruleset compiler
 - `7ba181e` Fix parser on lists, enum values and commas inside leaves
