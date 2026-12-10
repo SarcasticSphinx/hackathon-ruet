@@ -113,6 +113,41 @@ async function main() {
   r = await post({ session_id: l, seq: 8, type: "SALARY_CREDIT", ts: at(8), received_at: at(8), customer: customer("C-1"), account_id: "A-1", amount: 500, source: "ACME" });
   check("credit into frozen", [r.body.decision, r.body.balance_after], ["APPROVE", 9300]);
 
+
+  // --- rules: disabled, priority ties, facts union, verdicts on INTERNAL, confirmed fraud
+  const e = "E-" + Date.now();
+  const erules = [
+    { id: "R-B", priority: 5, enabled: true, text: "If the amount is 1 or more, approve it with no fraud reason and keep checking the rest." },
+    { id: "R-A", priority: 5, enabled: true, text: "If the payee has been confirmed as a fraudster, decline it as mule activity and don't check any further rules." },
+    { id: "R-OFF", priority: 1, enabled: false, text: "If the amount is 1 or more, decline it as card testing, freeze the account, and don't check any further rules." },
+    { id: "R-Z", priority: 9, enabled: true, text: "If the largest transfer from this account in the 60 minutes before this one is 1 or more, hold it for the analysts as mule activity, and keep checking the rest." },
+  ];
+  await post(session(e, erules, { cap: 5 }));
+  const internal = { rail: "INTERNAL", counterparty: { account_id: "A-2", bank: "Byte City", name: "B", first_seen: "2026-12-01" } };
+  r = await post(transfer(e, 2, 1000, internal));
+  check("disabled skipped, tie by id, missing fact null", [r.body.decision, r.body.matched_rules, r.body.facts], ["APPROVE", ["R-B"], { "counterparty.confirmed_fraud": false, "f.tr_max_60m": null }]);
+  r = await post(transfer(e, 3, 1000, internal));
+  check("hold on second transfer", [r.body.decision, r.body.matched_rules, r.body.balance_after], ["HOLD", ["R-B", "R-Z"], 8000]);
+  await post({ session_id: e, seq: 4, type: "ANALYST_VERDICT", ts: at(4), received_at: at(4), ref_seq: 3, verdict: "LEGIT" });
+  r = await post({ ...transfer(e, 5, 100), customer: customer("C-2"), account_id: "A-2", counterparty: { account_id: "X-7", bank: "B", name: "N", first_seen: null } });
+  check("LEGIT credits internal receiver (5000+1000+1000-100)", r.body.balance_after, 6900);
+  await post({ session_id: e, seq: 6, type: "ANALYST_VERDICT", ts: at(6), received_at: at(6), ref_seq: 5, verdict: "FRAUD" });
+  r = await post(transfer(e, 7, 50, { counterparty: { account_id: "X-7", bank: "B", name: "N", first_seen: null } }));
+  check("FRAUD verdict marks payee", [r.body.decision, r.body.matched_rules, r.body.facts["counterparty.confirmed_fraud"]], ["DECLINE", ["R-A"], true]);
+
+  // --- rules replaced mid-night, default HOLD uses capacity
+  const u = "U-" + Date.now();
+  await post(session(u, [], { cap: 1 }));
+  await post({ session_id: u, seq: 2, type: "RULES_UPDATE", ts: at(2), received_at: at(2),
+    rules: { version: "R-2", default: { decision: "HOLD", reason: "NONE" }, rules: [
+      { id: "R-M", priority: 1, enabled: true, text: "If the memo contains any of these, ignoring case: \"পুরস্কার\", decline it as a social engineering scam and keep checking the rest." }] } });
+  r = await post(transfer(u, 3, 10, { memo: "আপনার পুরস্কার" }));
+  check("new ruleset live, Bangla contains_any", [r.body.decision, r.body.matched_rules], ["DECLINE", ["R-M"]]);
+  r = await post(transfer(u, 4, 10));
+  check("default HOLD", [r.body.decision, r.body.reason_codes], ["HOLD", ["NONE"]]);
+  r = await post(transfer(u, 5, 10));
+  check("default HOLD over capacity", [r.body.decision, r.body.reason_codes], ["APPROVE", ["HOLD_CAPACITY_EXCEEDED"]]);
+
   // --- concurrency: a burst of 30 for one balance
   const c = "C-" + Date.now();
   await post(session(c, []));
