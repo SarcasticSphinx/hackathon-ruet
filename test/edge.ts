@@ -137,7 +137,7 @@ export async function runEdge(base: string, log: (s: string) => void): Promise<n
   // ------------------------------------------------------------ idempotency and ordering
   log("-- idempotency and out-of-order");
   const o = `O-${uid}`;
-  await post(start(o, [rule("R-H", "If the amount is 1000 Taka or more, hold it for the analysts as mule activity, and keep checking the rest.")], { gap: 400 }));
+  await post(start(o, [rule("R-H", "If the amount is 1000 Taka or more, hold it for the analysts as mule activity, and keep checking the rest.")], { gap: 1500 }));
   r = await post(tr(o, 2, 1000));
   check("first answer HOLD", [r.body.decision, r.body.balance_after], ["HOLD", 9000]);
   await post({ ...env(o, 3, "RULES_UPDATE"), rules: { version: "R-2", default: { decision: "APPROVE", reason: "NONE" }, rules: [] } });
@@ -156,7 +156,7 @@ export async function runEdge(base: string, log: (s: string) => void): Promise<n
   check("buffered seq 5 and its duplicate get the same answer", [a5.body.balance_after, b5.body.balance_after], [8800, 8800]);
   // seqs 6, 7, 8 lost; 9 arrives alone and waits one gap timeout, not three
   r = await post(tr(o, 9, 100));
-  check("three lost seqs given up together (waited one gap)", [r.body.balance_after, r.ms >= 350 && r.ms < 2000], [8700, true]);
+  check("three lost seqs given up together (waited one gap)", [r.body.balance_after, r.ms >= 1450 && r.ms < 4000], [8700, true]);
   check("late copy of given-up seq", await err(tr(o, 7, 100)), [409, "STALE_SEQ"]);
   check("late copy of another given-up seq", await err(tr(o, 6, 100)), [409, "STALE_SEQ"]);
   // a 400 does not take the turn: invalid seq 10 then valid seq 10
