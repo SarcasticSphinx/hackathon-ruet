@@ -66,12 +66,16 @@ would each have their own memory and split the nights.
 
 ## Testing
 
-With the server running:
+```bash
+npx tsx test/parse.ts                          # 68 known rule phrasings compile as expected
+npx tsx test/parse.ts "If the amount is ..."   # shows what one rule text compiles to
+```
+
+With the server running (pass a base URL as the last argument to test a deployment):
 
 ```bash
 npx tsx test/replay.ts test/night0.json        # replays Night 0 and diffs every response
 npx tsx test/scenarios.ts                      # validation, ordering, ledger and burst checks
-npx tsx test/parse.ts "If the amount is ..."   # shows what a rule text compiles to
 ```
 
-Night 0 passes exactly.
+Night 0 passes exactly, locally and on the deployed service.
