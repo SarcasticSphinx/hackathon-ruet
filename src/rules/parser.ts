@@ -50,6 +50,8 @@ function prepare(raw: string): Text {
   s = s.replace(/\bthey've\b/g, "they have").replace(/\bwe've\b/g, "we have");
   s = s.replace(/\blog-ins?\b/g, (m) => (m.endsWith("s") ? "logins" : "login"));
   s = s.replace(/\bcash outs?\b/g, (m) => (m.endsWith("s") ? "cash-outs" : "cash-out"));
+  // age bands look like numbers; turn them into one token each
+  s = s.replace(/\b60\+/g, "band_60plus").replace(/\b(18|26|36|46)-(25|35|45|59)\b/g, "band_$1_$2");
   // these "or"s are part of a comparison, not grouping
   s = s.replace(/\bor (more|less|fewer|greater|higher|lower)\b/g, "or_$1");
   s = s.replace(/\b(missing or null|null or missing)\b/g, "missing_or_null");
@@ -67,7 +69,7 @@ const KIND_LIST = new RegExp(`${KIND}(?:(?:,? (?:or|and) |, )${KIND})+`, "g");
 const ENUM_WORDS = [
   "npsb", "beftn", "rtgs", "internal", "student", "students", "salaried", "business", "elderly",
   "expat family", "expat_family", "general", "online", "pos", "fraud", "legit", "true", "false", "null",
-  "18-25", "26-35", "36-45", "46-59", "60\\+",
+  "band_\\w+",
 ];
 const VAL = String.raw`(?:the (?:number|string) )?(?:qq\d+|-?\d+|${ENUM_WORDS.join("|")})`;
 const VAL_LIST = new RegExp(`${VAL}(?:(?:,? (?:or|and) |, )${VAL})+`, "g");
@@ -292,6 +294,7 @@ interface Comparison {
 function readValue(raw: string, text: Text): unknown {
   raw = raw.trim().replace(/^(the value |exactly |equal to )/, "");
   let m: RegExpExecArray | null;
+  if ((m = /^band_(\w+)/.exec(raw))) return m[1] === "60plus" ? "60+" : m[1].replace("_", "-");
   if ((m = /^the number (-?\d+)/.exec(raw))) return Number(m[1]);
   if ((m = /^the string qq(\d+)/.exec(raw))) return text.quotes[Number(m[1])];
   if ((m = /^the string (-?\d+)/.exec(raw))) return m[1];
@@ -328,7 +331,7 @@ function readComparison(s: string, text: Text): Comparison | null {
     [/(?:the number )?(-?\d+)(?: taka| minutes?| days?| times| percent| hours?|%)?(?: ago| old)? or_(?:less|fewer|lower)\b/, (m) => ({ op: "lte", value: Number(m[1]) })],
     [/\b(?:more|greater|later|higher) than (?:the number )?(-?\d+)/, (m) => ({ op: "gt", value: Number(m[1]) })],
     [/\b(?:less|fewer|earlier|lower) than (?:the number )?(-?\d+)/, (m) => ({ op: "lt", value: Number(m[1]) })],
-    [/\b(?:is|are|was|were) (?:exactly |equal to |set to )?(the number -?\d+|the string \S+|qq\d+|-?\d+|true|false|null)\b/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
+    [/\b(?:is|are|was|were) (?:exactly |equal to |set to )?(band_\w+|the number -?\d+|the string \S+|qq\d+|-?\d+|true|false|null)\b/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
     [new RegExp(`\\b(?:is|are|was|equals?) (?:exactly |equal to )?(${ENUM_WORDS.join("|")})\\b`), (m) => ({ op: "eq", value: readValue(m[1], text) })],
     [/\b(?:equals?|equal to|is exactly) (the number -?\d+|the string \S+|qq\d+|-?\d+|true|false|null)\b/, (m) => ({ op: "eq", value: readValue(m[1], text) })],
   ];
@@ -543,8 +546,8 @@ function impliedLeaf(s: string): Leaf | null {
   if ((m = /\b(?:sent |made |going )?(?:by|over|via|through|on) (npsb|beftn|rtgs|internal)\b/.exec(s))) {
     return { fact: "event.rail", op: "eq", value: m[1].toUpperCase() };
   }
-  if ((m = /\baged? (60 or_more|60\+|18-25|26-35|36-45|46-59|18 to 25|26 to 35|36 to 45|46 to 59)\b/.exec(s))) {
-    const band = m[1] === "60 or_more" ? "60+" : m[1].replace(" to ", "-");
+  if ((m = /\baged? (60 or_more|band_\w+|18 to 25|26 to 35|36 to 45|46 to 59)\b/.exec(s))) {
+    const band = m[1] === "60 or_more" || m[1] === "band_60plus" ? "60+" : m[1].replace(/^band_/, "").replace(/ to |_/, "-");
     return { fact: "event.customer.age_band", op: "eq", value: band };
   }
   if ((m = /\b(student|salaried|business|elderly|expat family|general)( segment)? customers?\b|\bcustomer is (an? )?(student|salaried|business|elderly|expat family)\b/.exec(s))) {
